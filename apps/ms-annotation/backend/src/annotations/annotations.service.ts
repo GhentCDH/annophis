@@ -1,14 +1,20 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import { Inject, Injectable } from '@nestjs/common';
+import jsonMergePatch from 'json-merge-patch';
+import { ZodValidationException } from 'nestjs-zod';
 
+import { annotationInputSchema } from '@annophis/contracts';
 import type { Annotation, AnnotationInput, CreateAnnotationInput } from '@annophis/contracts';
 import { Prisma } from '@ms-annotation/prisma';
 
 import { AUTHORIZATION_HOOK, type AuthorizationHook } from '../auth/authorization-hook';
 
 import { clientFields, toAnnotation } from './annotation.mapper';
+import type { AnnotationRow } from './annotation.mapper';
 import { AnnotationRepository } from './annotation.repository';
+import type { Db } from './annotation.repository';
+import { parseIfMatch } from './etag';
 import { Problems } from './problems';
 
 @Injectable()
@@ -61,6 +67,35 @@ export class AnnotationsService {
     const annotation = toAnnotation(row);
     await this.authz.assertCanRead(user, annotation);
     return annotation;
+  }
+
+  async replace(id: string, input: AnnotationInput, ifMatch: string | undefined, user: string): Promise<Annotation> {
+    const expected = parseIfMatch(ifMatch);
+    return this.repository.transaction(async (db) => {
+      const current = await this.loadExisting(id, db);
+      await this.authz.assertCanWrite(user, current.project_uri);
+      if (input.projectUri !== current.project_uri) throw Problems.projectImmutable();
+      if (expected !== current.revision) throw Problems.revisionMismatch(current.revision);
+
+      const row = await this.repository.replace(id, current.revision, input, { user, now: new Date() }, db);
+      if (!row) throw Problems.revisionMismatch(current.revision + 1); // changed between read and write
+      return toAnnotation(row);
+    });
+  }
+
+  async patch(id: string, patch: Record<string, unknown>, ifMatch: string | undefined, user: string): Promise<Annotation> {
+    const current = await this.get(id, user);
+    const merged: unknown = jsonMergePatch.apply(structuredClone(clientFields(current)), patch);
+    const result = annotationInputSchema.safeParse(merged);
+    if (!result.success) throw new ZodValidationException(result.error);
+    return this.replace(id, result.data, ifMatch, user);
+  }
+
+  /** The row to change, or 404/410. */
+  private async loadExisting(id: string, db: Db): Promise<AnnotationRow> {
+    const row = await this.repository.findById(id, db);
+    if (row) return row;
+    throw (await this.repository.isTombstoned(id, db)) ? Problems.deleted(id) : Problems.notFound(id);
   }
 }
 

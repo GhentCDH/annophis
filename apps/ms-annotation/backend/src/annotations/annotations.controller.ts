@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Inject, Param, ParseUUIDPipe, Patch, Post, Put, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 
 import type { Annotation } from '@annophis/contracts';
@@ -6,7 +6,7 @@ import { ServiceAuthGuard } from '@annophis/service-auth';
 
 import { CurrentUser } from '../auth/current-user.decorator';
 
-import { CreateAnnotationDto } from './annotation.dto';
+import { CreateAnnotationDto, PatchAnnotationDto, ReplaceAnnotationDto } from './annotation.dto';
 import { AnnotationsService } from './annotations.service';
 import { toEtag } from './etag';
 
@@ -35,6 +35,32 @@ export class AnnotationsController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<Annotation> {
     const annotation = await this.annotations.get(id, user);
+    res.setHeader('ETag', toEtag(annotation.revision));
+    return annotation;
+  }
+
+  @Put(':id')
+  async replace(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ReplaceAnnotationDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @CurrentUser() user: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<Annotation> {
+    const annotation = await this.annotations.replace(id, dto, ifMatch, user);
+    res.setHeader('ETag', toEtag(annotation.revision));
+    return annotation;
+  }
+
+  @Patch(':id')
+  async patch(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PatchAnnotationDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @CurrentUser() user: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<Annotation> {
+    const annotation = await this.annotations.patch(id, dto, ifMatch, user);
     res.setHeader('ETag', toEtag(annotation.revision));
     return annotation;
   }
