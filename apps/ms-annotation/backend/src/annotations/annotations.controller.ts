@@ -1,4 +1,19 @@
-import { Body, Controller, Get, Headers, Inject, Param, ParseUUIDPipe, Patch, Post, Put, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import type { Response } from 'express';
 
 import type { Annotation } from '@annophis/contracts';
@@ -63,5 +78,15 @@ export class AnnotationsController {
     const annotation = await this.annotations.patch(id, dto, ifMatch, user);
     res.setHeader('ETag', toEtag(annotation.revision));
     return annotation;
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async delete(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @CurrentUser() user: string,
+  ): Promise<void> {
+    await this.annotations.delete(id, ifMatch, user);
   }
 }

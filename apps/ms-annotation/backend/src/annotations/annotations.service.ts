@@ -91,6 +91,18 @@ export class AnnotationsService {
     return this.replace(id, result.data, ifMatch, user);
   }
 
+  async delete(id: string, ifMatch: string | undefined, user: string): Promise<void> {
+    const expected = parseIfMatch(ifMatch);
+    await this.repository.transaction(async (db) => {
+      const current = await this.loadExisting(id, db);
+      await this.authz.assertCanWrite(user, current.project_uri);
+      if (expected !== current.revision) throw Problems.revisionMismatch(current.revision);
+
+      const deleted = await this.repository.deleteWithTombstone(id, current.revision, { user, now: new Date() }, db);
+      if (!deleted) throw Problems.revisionMismatch(current.revision + 1);
+    });
+  }
+
   /** The row to change, or 404/410. */
   private async loadExisting(id: string, db: Db): Promise<AnnotationRow> {
     const row = await this.repository.findById(id, db);
