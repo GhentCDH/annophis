@@ -11,6 +11,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@prisma/client-runtime-utils": "^7.10.1",
+    "jose": "^6.2.18",
     "nestjs-zod": "^5.6.0",
     "pg": "^8.23.1",
     "prisma": "^7.10.1",

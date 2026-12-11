@@ -1,0 +1,37 @@
+import { ProblemException } from '../common';
+
+/** Every error the annotations API can return, in one place. */
+export const Problems = {
+  notFound: (id: string) =>
+    new ProblemException({ status: 404, type: 'annotation-not-found', title: 'Annotation not found', detail: `No annotation with id ${id}` }),
+  deleted: (id: string) =>
+    new ProblemException({ status: 410, type: 'annotation-deleted', title: 'Annotation deleted', detail: `Annotation ${id} was deleted` }),
+  exists: (id: string, currentRevision: number) =>
+    new ProblemException({
+      status: 409,
+      type: 'annotation-exists',
+      title: 'Annotation already exists',
+      detail: `An annotation with id ${id} already exists with different content`,
+      extensions: { currentRevision: currentRevision },
+    }),
+  idDeleted: (id: string) =>
+    new ProblemException({ status: 409, type: 'annotation-id-deleted', title: 'Id was used before', detail: `Id ${id} belonged to a deleted annotation; ids are never reused` }),
+  preconditionRequired: () =>
+    new ProblemException({ status: 428, type: 'precondition-required', title: 'If-Match required', detail: 'Send If-Match with the ETag of the revision you are changing' }),
+  invalidIfMatch: () =>
+    new ProblemException({ status: 400, type: 'invalid-if-match', title: 'Invalid If-Match header', detail: 'Expected an ETag like "3"' }),
+  revisionMismatch: (currentRevision: number) =>
+    new ProblemException({
+      status: 412,
+      type: 'revision-mismatch',
+      title: 'Annotation was changed',
+      detail: 'The annotation has a newer revision; reload it and apply your change again',
+      extensions: { currentRevision: currentRevision },
+    }),
+  projectImmutable: () =>
+    new ProblemException({ status: 409, type: 'project-immutable', title: 'Project cannot change', detail: 'projectUri of an existing annotation cannot be changed' }),
+  missingFilter: () =>
+    new ProblemException({ status: 400, type: 'missing-filter', title: 'Missing filter', detail: 'Give at least one of: project, target, schema, origin' }),
+  invalidCursor: () =>
+    new ProblemException({ status: 400, type: 'invalid-cursor', title: 'Invalid cursor', detail: 'Use the nextCursor value of a previous page' }),
+};

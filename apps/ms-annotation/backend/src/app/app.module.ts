@@ -4,6 +4,7 @@ import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { ZodValidationPipe } from 'nestjs-zod';
 
 import { AnnotationsModule } from '../annotations/annotations.module';
+import { AuthModule } from '../auth/auth.module';
 import { ProblemDetailsFilter, validateEnv } from '../common';
 import { envSchema } from '../config/env.schema';
 import { HealthModule } from '../health/health.module';
@@ -15,6 +16,7 @@ import { PrismaModule } from '../prisma/prisma.module';
     ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, validate: validateEnv(envSchema) }),
     PrismaModule,
     HealthModule,
+    AuthModule,
     AnnotationsModule,
   ],
   providers: [
