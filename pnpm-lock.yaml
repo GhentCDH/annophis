@@ -504,73 +504,6 @@ importers:
         specifier: ^3.3.11
         version: 3.3.11(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.6)(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3))(prisma@7.10.1(@types/node@26.6.6)(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(zod@4.6.7)
 
-  apps/ms-annotation/crouton-backend:
-    dependencies:
-      '@ghentcdh/crouton-api':
-        specifier: 0.2.0-rc.4
-        version: 0.2.0-rc.4(@nestjs/common@12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(@nestjs/swagger@12.1.2(@nestjs/common@12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(reflect-metadata@0.2.2)(typescript@5.9.3))(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.6)(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3))(@prisma/internals@7.10.1(magicast@0.5.5)(typescript@5.9.3))(zod@4.6.7)
-      '@ms-annotation/generated-default-types':
-        specifier: workspace:*
-        version: link:../../../generated/ms-annotation/default/types
-      '@nestjs/common':
-        specifier: ^12.4.0
-        version: 12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
-      '@nestjs/config':
-        specifier: ^12.1.1
-        version: 12.1.1(@nestjs/common@12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(rxjs@7.8.2)
-      '@nestjs/core':
-        specifier: ^12.4.0
-        version: 12.6.0(@nestjs/common@12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/platform-express':
-        specifier: ^12.4.0
-        version: 12.6.0(@nestjs/common@12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(rxjs@7.8.2)(supports-color@7.2.0)
-      '@nestjs/swagger':
-        specifier: ^12.1.1
-        version: 12.1.2(@nestjs/common@12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(reflect-metadata@0.2.2)(typescript@5.9.3)
-      '@prisma/adapter-pg':
-        specifier: ^7.0.0
-        version: 7.10.1
-      '@prisma/client':
-        specifier: ^7.0.0
-        version: 7.10.1(prisma@7.10.1(@types/node@26.6.6)(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3)
-      '@prisma/client-runtime-utils':
-        specifier: ^7.0.0
-        version: 7.10.1
-      dotenv:
-        specifier: ^18.0.10
-        version: 18.0.10
-      jose:
-        specifier: ^6.2.18
-        version: 6.2.18
-      pg:
-        specifier: ^8.23.0
-        version: 8.23.1
-      prisma:
-        specifier: ^7.0.0
-        version: 7.10.1(@types/node@26.6.6)(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
-      reflect-metadata:
-        specifier: ^0.2.0
-        version: 0.2.2
-      rxjs:
-        specifier: ^7.0.0
-        version: 7.8.2
-      tslib:
-        specifier: ^2.9.1
-        version: 2.9.1
-      zod:
-        specifier: ^4.0.0
-        version: 4.6.7
-    devDependencies:
-      '@types/node':
-        specifier: ^26.6.6
-        version: 26.6.6
-      typescript:
-        specifier: ~5.9.0
-        version: 5.9.3
-      zod-prisma-types:
-        specifier: ^3.3.11
-        version: 3.3.11(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.6)(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3))(prisma@7.10.1(@types/node@26.6.6)(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(zod@4.6.7)
-
   apps/ms-corpora/crouton-backend:
     dependencies:
       '@ghentcdh/crouton-api':
@@ -916,15 +849,6 @@ importers:
         version: 4.6.7
 
   generated/ml-adapter/default/types:
-    dependencies:
-      tslib:
-        specifier: ^2.9.1
-        version: 2.9.1
-      zod:
-        specifier: ^4.0.0
-        version: 4.6.7
-
-  generated/ms-annotation/default/types:
     dependencies:
       tslib:
         specifier: ^2.9.1

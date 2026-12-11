@@ -9,8 +9,6 @@ packages:
   - generated/ms-metadata/**
   - '!generated/ms-metadata/*/client'
   - apps/ms-annotation/*
-  - generated/ms-annotation/**
-  - '!generated/ms-annotation/*/client'
   - apps/ms-corpora/*
   - generated/ms-corpora/**
   - '!generated/ms-corpora/*/client'
