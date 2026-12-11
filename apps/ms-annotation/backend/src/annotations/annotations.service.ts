@@ -5,15 +5,17 @@ import jsonMergePatch from 'json-merge-patch';
 import { ZodValidationException } from 'nestjs-zod';
 
 import { annotationInputSchema } from '@annophis/contracts';
-import type { Annotation, AnnotationInput, CreateAnnotationInput } from '@annophis/contracts';
+import type { Annotation, AnnotationInput, AnnotationPage, CreateAnnotationInput, ListAnnotationsQuery } from '@annophis/contracts';
 import { Prisma } from '@ms-annotation/prisma';
 
 import { AUTHORIZATION_HOOK, type AuthorizationHook } from '../auth/authorization-hook';
 
+import { buildAnnotationWhere } from './annotation-query';
 import { clientFields, toAnnotation } from './annotation.mapper';
 import type { AnnotationRow } from './annotation.mapper';
 import { AnnotationRepository } from './annotation.repository';
 import type { Db } from './annotation.repository';
+import { decodeCursor, encodeCursor } from './cursor';
 import { parseIfMatch } from './etag';
 import { Problems } from './problems';
 
@@ -101,6 +103,18 @@ export class AnnotationsService {
       const deleted = await this.repository.deleteWithTombstone(id, current.revision, { user, now: new Date() }, db);
       if (!deleted) throw Problems.revisionMismatch(current.revision + 1);
     });
+  }
+
+  async list(query: ListAnnotationsQuery, user: string): Promise<AnnotationPage> {
+    if (!query.project && !query.target && !query.schema && !query.origin) throw Problems.missingFilter();
+    const afterId = query.cursor ? decodeCursor(query.cursor) : undefined;
+    const scope = await this.authz.listScope(user);
+
+    // One extra row tells us whether there is a next page.
+    const rows = await this.repository.list(buildAnnotationWhere(query, scope), query.limit + 1, afterId);
+    const items = rows.slice(0, query.limit).map(toAnnotation);
+    const last = items.at(-1);
+    return { items, nextCursor: rows.length > query.limit && last ? encodeCursor(last.id) : null };
   }
 
   /** The row to change, or 404/410. */

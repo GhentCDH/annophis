@@ -11,17 +11,18 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
-import type { Annotation } from '@annophis/contracts';
+import type { Annotation, AnnotationPage } from '@annophis/contracts';
 import { ServiceAuthGuard } from '@annophis/service-auth';
 
 import { CurrentUser } from '../auth/current-user.decorator';
 
-import { CreateAnnotationDto, PatchAnnotationDto, ReplaceAnnotationDto } from './annotation.dto';
+import { CreateAnnotationDto, ListAnnotationsQueryDto, PatchAnnotationDto, ReplaceAnnotationDto } from './annotation.dto';
 import { AnnotationsService } from './annotations.service';
 import { toEtag } from './etag';
 
@@ -41,6 +42,11 @@ export class AnnotationsController {
     res.status(created ? 201 : 200).setHeader('ETag', toEtag(annotation.revision));
     if (created) res.setHeader('Location', `/annotations/${annotation.id}`);
     return annotation;
+  }
+
+  @Get()
+  list(@Query() query: ListAnnotationsQueryDto, @CurrentUser() user: string): Promise<AnnotationPage> {
+    return this.annotations.list(query, user);
   }
 
   @Get(':id')
