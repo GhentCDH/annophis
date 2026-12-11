@@ -21,8 +21,9 @@ describe('health and errors', () => {
     expect(HealthResponse.omit({ bus: true }).parse(res.body)).toEqual(res.body);
   });
 
-  it('GET /health/ready reports ok', async () => {
-    await request(app.getHttpServer()).get('/health/ready').expect(200);
+  it('GET /health/ready reports the database as up', async () => {
+    const res = await request(app.getHttpServer()).get('/health/ready').expect(200);
+    expect(res.body.info).toMatchObject({ database: { status: 'up' } });
   });
 
   it('unknown routes return problem+json', async () => {

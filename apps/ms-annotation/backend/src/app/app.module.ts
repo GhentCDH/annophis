@@ -6,11 +6,13 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import { ProblemDetailsFilter, validateEnv } from '../common';
 import { envSchema } from '../config/env.schema';
 import { HealthModule } from '../health/health.module';
+import { PrismaModule } from '../prisma/prisma.module';
 
 @Module({
   imports: [
     // Env comes from the process (the serve target loads apps/ms-annotation/.env).
     ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, validate: validateEnv(envSchema) }),
+    PrismaModule,
     HealthModule,
   ],
   providers: [

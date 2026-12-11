@@ -9,6 +9,7 @@ export default defineConfig({
     name: 'ms-annotation-integration',
     environment: 'node',
     include: ['test/**/*.int.spec.ts'],
+    globalSetup: ['test/setup/global-setup.ts'],
     setupFiles: ['test/setup/test-env.ts'],
     fileParallelism: false,
     testTimeout: 30_000,

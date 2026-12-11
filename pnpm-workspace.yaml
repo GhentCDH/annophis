@@ -32,6 +32,10 @@ allowBuilds:
   nx: true
   prisma: true
   '@nestjs/core': false
+  # testcontainers (ms-annotation integration tests): optional native extras, not needed
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
 
 minimumReleaseAge: 0
 

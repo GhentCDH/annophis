@@ -7,6 +7,7 @@ export const envSchema = z.object({
   BACKEND_PORT: z.coerce.number().int().positive().default(3000),
   /** The service's name on the platform: the audience of the gateway's internal tokens, and /health. */
   SERVICE_NAME: z.string().min(1).default('ms-annotation'),
+  DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, 'must be a postgres:// or postgresql:// URL'),
 });
 
 export type Env = z.output<typeof envSchema>;

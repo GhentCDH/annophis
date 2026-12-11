@@ -16,16 +16,22 @@
       "options": {
         "command": "tsup",
         "cwd": "apps/ms-annotation/backend"
-      }
+      },
+      "dependsOn": [
+        "prisma-generate"
+      ]
     },
     "serve": {
       "executor": "nx:run-commands",
       "continuous": true,
       "options": {
-        "command": "tsup --watch src --watch ../../../libs --onSuccess \"node --enable-source-maps ../../../dist/apps/ms-annotation/backend/main.js\"",
+        "command": "tsup --watch src --watch ../../../libs --onSuccess \"NODE_PATH=node_modules node --enable-source-maps ../../../dist/apps/ms-annotation/backend/main.js\"",
         "cwd": "apps/ms-annotation/backend",
         "envFile": "apps/ms-annotation/.env"
-      }
+      },
+      "dependsOn": [
+        "prisma-generate"
+      ]
     },
     "typecheck": {
       "executor": "nx:run-commands",
@@ -36,14 +42,55 @@
         ],
         "parallel": false,
         "cwd": "apps/ms-annotation/backend"
-      }
+      },
+      "dependsOn": [
+        "prisma-generate"
+      ]
     },
     "integration": {
       "executor": "nx:run-commands",
       "options": {
         "command": "vitest run --config vitest.int.config.mts",
         "cwd": "apps/ms-annotation/backend"
+      },
+      "dependsOn": [
+        "prisma-generate"
+      ]
+    },
+    "db-deploy": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "prisma migrate deploy --config prisma/prisma.config.ts",
+        "cwd": "apps/ms-annotation",
+        "envFile": "apps/ms-annotation/.env"
       }
+    },
+    "db-pull": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "prisma db pull --config prisma/prisma.config.ts",
+        "cwd": "apps/ms-annotation",
+        "envFile": "apps/ms-annotation/.env"
+      }
+    },
+    "prisma-generate": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{workspaceRoot}/apps/ms-annotation/prisma/schema.prisma"
+      ],
+      "outputs": [
+        "{workspaceRoot}/generated/ms-annotation/prisma"
+      ],
+      "options": {
+        "command": "prisma generate --config prisma/prisma.config.ts",
+        "cwd": "apps/ms-annotation"
+      }
+    },
+    "test": {
+      "dependsOn": [
+        "prisma-generate"
+      ]
     }
   }
 }
