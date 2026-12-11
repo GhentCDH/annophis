@@ -24,6 +24,7 @@ and request validation behave as in production.
 | `pnpm nx run ms-annotation-backend:db-deploy` | apply pending SQL migrations (e.g. after pulling) |
 | `pnpm nx run ms-annotation-backend:db-pull` | regenerate `prisma/schema.prisma` after adding a migration |
 | `pnpm nx run ms-annotation-backend:prisma-generate` | regenerate the Prisma client (`generated/ms-annotation/prisma`) |
+| open `http://localhost:6103/docs` (or `http://localhost:6200/api/ms-annotation/docs` via the gateway) | API documentation (Swagger UI) while `serve` runs |
 
 ## Changing the database
 

@@ -765,3 +765,28 @@ ALTER TABLE annotation
 - **Layer property:** `densePolicy` (`read-only`, `curated`, `suggestions`), enforced
   outside storage like the other layer rules.
 - **Validation:** offset and label arrays aligned; labels in the layer's tag set.
+
+## Implementation notes (phase 1, 2026-12)
+
+- The service is `ms-annotation` in the annophis monorepo (`apps/ms-annotation`), a plain
+  NestJS app without crouton. It uses the platform's `ServiceAuthGuard`, contracts and
+  domain types, and no message bus until the events phase.
+- The database schema is hand-written SQL in
+  `apps/ms-annotation/prisma/migrations/<timestamp>_name/migration.sql` (Postgres schema
+  `ms_annotation`), applied with
+  `prisma migrate deploy`. It follows section 3 of this document (CHECK constraints,
+  partial indexes, `text_pattern_ops`; the `INCLUDE` relation index in phase 2).
+  `prisma/schema.prisma` is generated from the database with `prisma db pull` and never
+  edited; `prisma migrate dev` is never used. Prisma model and field names are the
+  database names; the mapper converts them to the camelCase API (D39).
+- Small additions to the SQL of section 3: `confidence` is `double precision` instead
+  of `real` (so 0.9 round-trips exactly through JSON) with a 0–1 CHECK; ids default to
+  PostgreSQL 18's `uuidv7()` (time-ordered, which keeps cursor pagination roughly in
+  creation order); `status` has a CHECK on the code format; timestamps are
+  `timestamptz(3)`; `selectors` must be a JSON array.
+- Phase 1 accepts kinds `span` and `document`; `relation` and `chain` arrive in phase 2.
+- Base-schema validation failures return 422 (`validation-failed`), malformed JSON 400.
+- Callers are authenticated by the platform's `ServiceAuthGuard`: the gateway's
+  `X-Internal-Token` for users, `X-Api-Key` for services. `creatorId`/`modifiedBy` are
+  `USER_URI_BASE` + the Keycloak user id, or `SERVICE_CALLER_URI` for services (API keys
+  don't identify the calling service yet). Authorization (O1) is still the allow-all hook.

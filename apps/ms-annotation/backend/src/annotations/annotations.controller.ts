@@ -15,6 +15,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { ApiOkResponse, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 
 import type { Annotation, AnnotationPage } from '@annophis/contracts';
@@ -22,17 +23,26 @@ import { ServiceAuthGuard } from '@annophis/service-auth';
 
 import { CurrentUser } from '../auth/current-user.decorator';
 
-import { CreateAnnotationDto, ListAnnotationsQueryDto, PatchAnnotationDto, ReplaceAnnotationDto } from './annotation.dto';
+import {
+  AnnotationDto,
+  CreateAnnotationDto,
+  ListAnnotationsQueryDto,
+  PatchAnnotationDto,
+  ReplaceAnnotationDto,
+} from './annotation.dto';
 import { AnnotationsService } from './annotations.service';
 import { toEtag } from './etag';
 
 /** Every route needs a gateway token (users) or an API key (services): 401 otherwise. */
+@ApiTags('annotations')
+@ApiSecurity('api-key')
 @UseGuards(ServiceAuthGuard)
 @Controller('annotations')
 export class AnnotationsController {
   constructor(@Inject(AnnotationsService) private readonly annotations: AnnotationsService) {}
 
   @Post()
+  @ApiOkResponse({ type: AnnotationDto })
   async create(
     @Body() dto: CreateAnnotationDto,
     @CurrentUser() user: string,
@@ -50,6 +60,7 @@ export class AnnotationsController {
   }
 
   @Get(':id')
+  @ApiOkResponse({ type: AnnotationDto })
   async get(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: string,
@@ -61,6 +72,7 @@ export class AnnotationsController {
   }
 
   @Put(':id')
+  @ApiOkResponse({ type: AnnotationDto })
   async replace(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReplaceAnnotationDto,
@@ -74,6 +86,7 @@ export class AnnotationsController {
   }
 
   @Patch(':id')
+  @ApiOkResponse({ type: AnnotationDto })
   async patch(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: PatchAnnotationDto,
