@@ -37,6 +37,8 @@ jobs:
             DATABASE_URL=postgresql://ci:ci@localhost:5432/ci pnpm crouton update resources --yes --skip-pull --project "$d"
             (cd "$d" && set -a && . ./.env.example && set +a && pnpm exec prisma migrate deploy --config prisma/default/prisma.config.ts)
           done
+          # ms-annotation is not a crouton app: its SQL migrations live in apps/ms-annotation/prisma
+          (cd apps/ms-annotation && set -a && . ./.env.example && set +a && pnpm exec prisma migrate deploy --config prisma/prisma.config.ts)
           pnpm exec playwright install --with-deps chromium
 
       - name: Start all services
@@ -48,6 +50,9 @@ jobs:
             for i in $(seq 1 90); do curl -sf -o /dev/null "$url" && break; sleep 2; done
             curl -sf -o /dev/null "$url" || { echo "::error::$url not up"; tail -100 dev.log; exit 1; }
           done
+
+      - name: Annotation storage integration (Testcontainers)
+        run: pnpm nx run ms-annotation-backend:integration
 
       - name: Provider contract tests
         run: pnpm nx run e2e:contract

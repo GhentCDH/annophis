@@ -1,0 +1,12 @@
+# BuildKit uses this file instead of the root .dockerignore for this Dockerfile. Same entries, without
+# the `!generated/...` exception, which makes BuildKit walk excluded folders such as a root-owned var/pgdata.
+node_modules
+dist
+generated
+.env
+.env.*
+.env.local
+.git
+.nx
+var/
+*.tsbuildinfo
