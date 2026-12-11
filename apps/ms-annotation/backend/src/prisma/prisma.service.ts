@@ -16,7 +16,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   constructor(@Inject(ConfigService) config: ConfigService<Env, true>) {
     const url = config.get('DATABASE_URL', { infer: true });
     const schema = schemaOf(url);
-    super({ adapter: new PrismaPg({ connectionString: url }, schema ? { schema } : undefined) });
+    // The adapter's `schema` qualifies model queries; `search_path` makes raw SQL (and anything else
+    // on the connection) use the same schema, whatever the database user is called.
+    const pool = schema ? { connectionString: url, options: `-c search_path=${schema}` } : { connectionString: url };
+    super({ adapter: new PrismaPg(pool, schema ? { schema } : undefined) });
   }
 
   async onModuleInit(): Promise<void> {
