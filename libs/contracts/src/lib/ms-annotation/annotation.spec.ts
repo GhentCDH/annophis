@@ -73,6 +73,19 @@ describe('createAnnotationSchema', () => {
   });
 });
 
+describe('text that PostgreSQL cannot store', () => {
+  it('rejects NUL characters and unpaired surrogates anywhere in the annotation, with their path', () => {
+    expect(issuePaths({ ...span, body: { name: 'a\u0000b' } })).toEqual(['body/name']);
+    expect(issuePaths({ ...span, body: { nested: [{ ['k\u0000']: 1 }] } })).toEqual(['body/nested/0/k\u0000']);
+    expect(issuePaths({ ...span, body: { name: '\ud800' } })).toEqual(['body/name']);
+    expect(issuePaths({ ...span, targets: [{ ...span.targets[0], coveredText: 'x\u0000' }] })).toEqual(['targets/0/coveredText']);
+  });
+
+  it('accepts well-formed text, including characters outside the BMP', () => {
+    expect(issuePaths({ ...span, body: { name: 'Αὐρήλιος 𝔸' } })).toEqual([]);
+  });
+});
+
 describe('annotationInputSchema', () => {
   it('rejects server-owned fields', () => {
     const result = annotationInputSchema.safeParse({ ...span, revision: 2 });

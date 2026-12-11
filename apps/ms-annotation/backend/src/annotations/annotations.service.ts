@@ -36,13 +36,21 @@ export class AnnotationsService {
     }
 
     try {
-      const row = await this.repository.insert(id, fields, { user, now: new Date() });
+      const row = await this.repository.transaction(async (db) => {
+        const inserted = await this.repository.insert(id, fields, { user, now: new Date() }, db);
+        // A delete of this id that committed after the pre-check: its tombstone is visible now (READ COMMITTED),
+        // and throwing rolls the insert back, so a deleted id is never reused (D32).
+        if (id && (await this.repository.isTombstoned(id, db))) throw Problems.idDeleted(id);
+        return inserted;
+      });
       return { annotation: toAnnotation(row), created: true };
     } catch (error) {
       // A concurrent create with the same id won the race: compare with what it stored.
       if (id && isUniqueViolation(error)) {
         const existing = await this.findIdempotentMatch(id, fields);
         if (existing) return { annotation: existing, created: false };
+        // The row we collided with was deleted in the meantime.
+        if (await this.repository.isTombstoned(id)) throw Problems.idDeleted(id);
       }
       throw error;
     }

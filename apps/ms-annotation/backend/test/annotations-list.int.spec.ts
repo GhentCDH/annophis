@@ -52,6 +52,16 @@ describe('GET /annotations', () => {
     expect(prefix.body.items).toHaveLength(6);
   });
 
+  it('treats _ and % in a schema prefix literally, not as wildcards', async () => {
+    const layers = 'https://id.annophis.example/layers';
+    await http().post('/annotations').send(aSpanAnnotation({ schemaUri: `${layers}/a_b/1` })).expect(201);
+    await http().post('/annotations').send(aSpanAnnotation({ schemaUri: `${layers}/aXb/1` })).expect(201);
+    const underscore = await http().get('/annotations').query({ schema: `${layers}/a_b/`, schemaPrefix: 'true' }).expect(200);
+    expect(underscore.body.items.map((a: { schemaUri: string }) => a.schemaUri)).toEqual([`${layers}/a_b/1`]);
+    const percent = await http().get('/annotations').query({ schema: `${layers}/a%`, schemaPrefix: 'true' }).expect(200);
+    expect(percent.body.items).toEqual([]);
+  });
+
   it('pages through results with the cursor, without repeats', async () => {
     const first = await http().get('/annotations').query({ project: PROJECT, limit: 2 }).expect(200);
     expect(first.body.items).toHaveLength(2);

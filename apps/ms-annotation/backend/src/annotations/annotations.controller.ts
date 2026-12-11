@@ -50,7 +50,8 @@ export class AnnotationsController {
   ): Promise<Annotation> {
     const { annotation, created } = await this.annotations.create(dto, user);
     res.status(created ? 201 : 200).setHeader('ETag', toEtag(annotation.revision));
-    if (created) res.setHeader('Location', `/annotations/${annotation.id}`);
+    // Relative reference: resolves correctly both directly and behind the gateway's /api/ms-annotation prefix.
+    if (created) res.setHeader('Location', `annotations/${annotation.id}`);
     return annotation;
   }
 

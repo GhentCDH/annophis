@@ -4,6 +4,7 @@ import { targetSchema, type Target } from './target';
 import { AbsoluteUri } from '@annophis/domain-types';
 
 import { statusCode } from './status-code';
+import { checkStorableText } from './storable-text';
 
 export const annotationKinds = ['span', 'document', 'relation', 'chain'] as const;
 /** Kinds storage accepts in this phase; relation and chain arrive with refs in phase 2. */
@@ -50,13 +51,14 @@ const checkKindStructure = (value: { kind: SupportedKind; targets: Target[] }, c
 };
 
 /** Body of PUT, and the result of applying a PATCH. */
-export const annotationInputSchema = annotationFields.superRefine(checkKindStructure);
+export const annotationInputSchema = annotationFields.superRefine(checkKindStructure).superRefine((value, ctx) => checkStorableText(value, ctx));
 export type AnnotationInput = z.output<typeof annotationInputSchema>;
 
 /** Body of POST: like PUT, plus an optional client-supplied id (D32). */
 export const createAnnotationSchema = annotationFields
   .extend({ id: z.uuid().optional() })
-  .superRefine(checkKindStructure);
+  .superRefine(checkKindStructure)
+  .superRefine((value, ctx) => checkStorableText(value, ctx));
 export type CreateAnnotationInput = z.output<typeof createAnnotationSchema>;
 
 /** What storage returns. */

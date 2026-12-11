@@ -1,5 +1,9 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { Prisma } from '@ms-annotation/prisma';
+
+import { AnnotationRepository } from '../src/annotations/annotation.repository';
 
 import { type Client, clientFor } from './support/client';
 import { createTestApp } from './support/create-test-app';
@@ -44,6 +48,34 @@ describe('client-supplied ids (D32)', () => {
     await http().post('/annotations').send(aSpanAnnotation({ id: ID })).expect(201);
     const res = await http().post('/annotations').send(aSpanAnnotation({ id: ID, status: 'accepted' })).expect(409);
     expect(res.body).toMatchObject({ type: 'urn:annophis:problem:annotation-exists', currentRevision: 1 });
+  });
+
+  describe('racing a delete of the same id (D32: ids are never reused)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('refuses the create when the delete commits between its checks and its insert', async () => {
+      await http().post('/annotations').send(aSpanAnnotation({ id: ID })).expect(201);
+      await http().delete(`/annotations/${ID}`).set('If-Match', '"1"').expect(204);
+      // The create's tombstone pre-check ran before the delete committed:
+      vi.spyOn(app.get(AnnotationRepository), 'isTombstoned').mockResolvedValueOnce(false);
+      const res = await http().post('/annotations').send(aSpanAnnotation({ id: ID })).expect(409);
+      expect(res.body.type).toBe('urn:annophis:problem:annotation-id-deleted');
+    });
+
+    it('answers 409, not 500, when the row it collided with is deleted before the re-check', async () => {
+      await http().post('/annotations').send(aSpanAnnotation({ id: ID })).expect(201);
+      await http().delete(`/annotations/${ID}`).set('If-Match', '"1"').expect(204);
+      const repository = app.get(AnnotationRepository);
+      // pre-check and re-check both ran before the delete committed; the insert hit the not-yet-deleted row
+      vi.spyOn(repository, 'isTombstoned').mockResolvedValueOnce(false).mockResolvedValueOnce(false);
+      vi.spyOn(repository, 'insert').mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'test' }),
+      );
+      const res = await http().post('/annotations').send(aSpanAnnotation({ id: ID })).expect(409);
+      expect(res.body.type).toBe('urn:annophis:problem:annotation-id-deleted');
+    });
   });
 
   it('handles two simultaneous creates with the same id: one 201, one 200', async () => {

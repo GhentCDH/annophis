@@ -26,7 +26,8 @@ describe('POST /annotations and GET /annotations/:id', () => {
 
   it('creates an annotation: 201, Location, ETag and the stored representation', async () => {
     const res = await http().post('/annotations').send(aSpanAnnotation()).expect(201);
-    expect(res.headers['location']).toBe(`/annotations/${res.body.id}`);
+    // relative reference: resolves correctly both directly and behind the gateway's /api/ms-annotation prefix
+    expect(res.headers['location']).toBe(`annotations/${res.body.id}`);
     expect(res.headers['etag']).toBe('"1"');
     expect(res.body).toMatchObject({ ...aSpanAnnotation(), revision: 1, creatorId: TEST_USER, modifiedBy: TEST_USER });
   });
@@ -51,6 +52,16 @@ describe('POST /annotations and GET /annotations/:id', () => {
     await request(app.getHttpServer()).post('/annotations').set('X-Api-Key', 'wrong').send(aSpanAnnotation()).expect(401);
     const foreign = await signInternalToken({ id: 'test', roles: [] }, 'ms-projects', process.env['INTERNAL_JWT_SECRET'] ?? '', '1h');
     await request(app.getHttpServer()).post('/annotations').set('X-Internal-Token', foreign).send(aSpanAnnotation()).expect(401);
+  });
+
+  it('rejects NUL characters and unpaired surrogates with a 422 problem, not a 500', async () => {
+    const nulInBody = await http().post('/annotations').send(aSpanAnnotation({ body: { name: 'a\u0000b' } })).expect(422);
+    expect(nulInBody.body.errors).toEqual([expect.objectContaining({ pointer: '/body/name' })]);
+    await http().post('/annotations').send(aSpanAnnotation({ body: { ['k\u0000']: 1 } })).expect(422);
+    await http().post('/annotations').send(aSpanAnnotation({ body: { name: '\ud800' } })).expect(422);
+    const target = { ...aSpanAnnotation().targets[0], coveredText: 'x\u0000' };
+    await http().post('/annotations').send(aSpanAnnotation({ targets: [target] })).expect(422);
+    await http().get('/annotations').query({ project: 'https://p.example/\u0000' }).expect(422);
   });
 
   it('rejects a body that breaks the base schema with a 422 problem', async () => {
