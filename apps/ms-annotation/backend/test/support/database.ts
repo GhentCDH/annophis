@@ -6,5 +6,5 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 export async function resetDatabase(app: INestApplication): Promise<void> {
   await app
     .get(PrismaService)
-    .$executeRawUnsafe('TRUNCATE TABLE annotation, annotation_target, annotation_tombstone CASCADE');
+    .$executeRawUnsafe('TRUNCATE TABLE annotation, annotation_target, annotation_ref, annotation_tombstone CASCADE');
 }
