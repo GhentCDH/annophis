@@ -74,6 +74,7 @@ pnpm nx run e2e:contract   # provider contract tests against the running stack
 pnpm nx e2e e2e            # Playwright browser flows, against the running stack
 pnpm nx run events:integration  # EventBus against real NATS
 pnpm nx run ms-annotation-backend:integration  # annotation storage against a throwaway Postgres (Testcontainers)
+pnpm nx run ms-annotation-backend:load-check   # relations load check (seeded Postgres, timings and query plans)
 ```
 
 ## MCP servers (`.mcp.json`)

@@ -21,10 +21,22 @@ and request validation behave as in production.
 | `pnpm nx serve ms-annotation-backend` | run the service, rebuild and restart on change |
 | `pnpm nx test ms-annotation-backend` | unit tests (`src/**/*.spec.ts`) |
 | `pnpm nx run ms-annotation-backend:integration` | integration tests against a throwaway PostgreSQL 18 (Testcontainers; Docker must run) |
+| `pnpm nx run ms-annotation-backend:load-check` | relations load check (design §8): seeds ~32,000 annotations in a throwaway Postgres, prints timings and checks the query plans; on demand, not in CI |
 | `pnpm nx run ms-annotation-backend:db-deploy` | apply pending SQL migrations (e.g. after pulling) |
 | `pnpm nx run ms-annotation-backend:db-pull` | regenerate `prisma/schema.prisma` after adding a migration |
 | `pnpm nx run ms-annotation-backend:prisma-generate` | regenerate the Prisma client (`generated/ms-annotation/prisma`) |
 | open `http://localhost:6103/docs` (or `http://localhost:6200/api/ms-annotation/docs` via the gateway) | API documentation (Swagger UI) while `serve` runs |
+
+## Relations and chains
+
+- **Relations** (`kind: "relation"`) and **chains** (`kind: "chain"`) have no targets; they point at other
+  annotations of the same project through `refs`: `[{ "role": "from" | "to" | "member", "annotationId": "…" }]`.
+  A relation has exactly one `from` and one `to`; a chain has one or more `member`s, in order.
+- Referenced annotations must exist and be in the same project (422 otherwise). Deleting an annotation that a
+  relation or chain still references is a 409 listing them in `referencedBy` (D29): delete those first.
+- `GET /annotations?ref=<id>`: relations and chains pointing at an annotation; add `kind=chain` for the chains
+  it belongs to (members in order). `GET /annotations?refTarget=<text uri>`: all relations and chains on a text
+  (versioned `source` or unversioned `documentUri`): the editor's "open a document" read.
 
 ## Changing the database
 

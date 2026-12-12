@@ -790,3 +790,30 @@ ALTER TABLE annotation
   `X-Internal-Token` for users, `X-Api-Key` for services. `creatorId`/`modifiedBy` are
   `USER_URI_BASE` + the Keycloak user id, or `SERVICE_CALLER_URI` for services (API keys
   don't identify the calling service yet). Authorization (O1) is still the allow-all hook.
+
+## Implementation notes (phase 2, 2026-12)
+
+- **Refs in the API:** `refs: [{ role: 'from' | 'to' | 'member', annotationId }]` next to `targets` (default
+  `[]`). Chain members are ordered by array position (stored as `ordinal`); responses list `from`, `to`, then
+  members. A retried create with `from`/`to` swapped counts as the same content.
+- **Kind rules** (shared Zod schema): relations and chains have no targets; a relation has exactly one `from` and
+  one `to`; a chain has at least one member, each listed once; spans and documents have no refs.
+- **Ref checks** (service, in the write transaction): referenced annotations exist, are in the same project and
+  aren't the annotation itself → otherwise 422 `validation-failed` with `ref-not-found`, `ref-other-project` or
+  `ref-self`. The foreign key catches a referenced annotation deleted concurrently (mapped to the same 422).
+- **Delete while referenced (D29):** 409 `annotation-referenced` with `referencedBy` (up to 100 ids); a ref added
+  concurrently makes the delete hit the foreign key, mapped to the same 409. Deleting a relation or chain removes
+  its refs.
+- **List filters:** `ref=<id>` (any role; with `kind=chain` it is the chain lookup) and `refTarget=<uri>`
+  (relations and chains with a ref to an annotation targeting that text, versioned or not). Both count as main
+  filters.
+- **Parameter errors:** malformed query or path parameters are 400 `invalid-parameters` with
+  `errors: [{ parameter, code, message }]`; body errors stay 422 `validation-failed` (section 7).
+- **Relations load check** (`nx run ms-annotation-backend:load-check`, on demand): 5,000 spans, 2,000 relations
+  and 100 chains of 5 on one document, plus 20,000 spans and 5,000 relations elsewhere (~32,000 annotations).
+  Measured on a developer laptop (PostgreSQL 18 in Testcontainers): document read through the API (`refTarget`,
+  2,100 results in 3 pages) **275 ms**; `ref=X` **9 ms**; `ref=X&kind=chain` **12 ms**. "Relations starting at X"
+  and "chains of X" use `annotation_ref_ref_annotation_id_role_idx`. The document-read SQL uses a hash join with
+  a sequential scan of `annotation_ref` at this size (a quarter of the spans match, so that is the cheaper plan);
+  whether it switches to the index at a few million annotations is for the phase 6 load checks. No
+  denormalization needed.
