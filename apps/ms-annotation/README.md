@@ -43,10 +43,10 @@ indexes and constraints Prisma can't express.
 
 ## Open platform issues
 
-- **Optional message bus.** The gateway's `/health/services`, the e2e health/contract tests and the
+- **Optional message bus** ([#27](https://github.com/GhentCDH/annophis/issues/27)). The gateway's `/health/services`, the e2e health/contract tests and the
   `compose.prod.yml` smoke test still expect every service to report `bus: true` and serve `/hello`.
   `ms-annotation` has no bus, so those checks fail for it until the platform makes the bus optional.
-- **Event format.** The events phase is the test case for CloudEvents on NATS (proposal to be filed).
+- **Event format.** The events phase is the test case for CloudEvents on NATS ([#28](https://github.com/GhentCDH/annophis/issues/28)).
 - **Docker builds on Linux.** The root `.dockerignore` exception `!generated/*/*/types/package.json`
   makes BuildKit walk excluded folders, so a root-owned `var/pgdata` breaks local image builds; this
   app's Dockerfiles use their own `Dockerfile.*.dockerignore` without that exception.

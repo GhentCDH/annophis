@@ -72,6 +72,15 @@ describe('GET /annotations', () => {
     expect(third.body.nextCursor).toBeNull();
   });
 
+  it('reports malformed query parameters as 400 invalid-parameters', async () => {
+    const limit = await http().get('/annotations').query({ project: PROJECT, limit: 'abc' }).expect(400);
+    expect(limit.body).toMatchObject({
+      type: 'urn:annophis:problem:invalid-parameters',
+      errors: [expect.objectContaining({ parameter: 'limit' })],
+    });
+    await http().get('/annotations').query({ project: 'not-a-uri' }).expect(400);
+  });
+
   it('rejects a garbled cursor with 400', async () => {
     const res = await http().get('/annotations').query({ project: PROJECT, cursor: 'garbage' }).expect(400);
     expect(res.body.type).toBe('urn:annophis:problem:invalid-cursor');

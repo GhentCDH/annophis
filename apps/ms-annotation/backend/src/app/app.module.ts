@@ -1,11 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
-import { ZodValidationPipe } from 'nestjs-zod';
 
 import { AnnotationsModule } from '../annotations/annotations.module';
 import { AuthModule } from '../auth/auth.module';
-import { ProblemDetailsFilter, validateEnv } from '../common';
+import { AnnophisValidationPipe, ProblemDetailsFilter, validateEnv } from '../common';
 import { envSchema } from '../config/env.schema';
 import { HealthModule } from '../health/health.module';
 import { PrismaModule } from '../prisma/prisma.module';
@@ -20,7 +19,7 @@ import { PrismaModule } from '../prisma/prisma.module';
     AnnotationsModule,
   ],
   providers: [
-    { provide: APP_PIPE, useClass: ZodValidationPipe },
+    { provide: APP_PIPE, useClass: AnnophisValidationPipe },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
   ],
 })

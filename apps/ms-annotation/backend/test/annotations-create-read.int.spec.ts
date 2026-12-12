@@ -61,7 +61,7 @@ describe('POST /annotations and GET /annotations/:id', () => {
     await http().post('/annotations').send(aSpanAnnotation({ body: { name: '\ud800' } })).expect(422);
     const target = { ...aSpanAnnotation().targets[0], coveredText: 'x\u0000' };
     await http().post('/annotations').send(aSpanAnnotation({ targets: [target] })).expect(422);
-    await http().get('/annotations').query({ project: 'https://p.example/\u0000' }).expect(422);
+    await http().get('/annotations').query({ project: 'https://p.example/\u0000' }).expect(400); // a query parameter: 400 (Task 2.1)
   });
 
   it('rejects a body that breaks the base schema with a 422 problem', async () => {

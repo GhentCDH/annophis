@@ -71,7 +71,7 @@ dates); base-schema validation failures return 422.
 5. **A garbled or foreign pagination cursor** — must give 400 `invalid-cursor`, not a 500 or an empty page. Test in Task 1.8.
 6. **A request without valid credentials** (no token, a token for another service, an unknown API key) — must give a 401 problem document, never reach the database. Test in Task 1.4.
 
-## Known dependency: the optional bus (issue "fix: make the message bus optional")
+## Known dependency: the optional bus ([#27](https://github.com/GhentCDH/annophis/issues/27))
 
 The repo currently assumes every service is on the bus: the gateway's
 `/health/services` is healthy only when every service reports `bus: true`, and the e2e
