@@ -151,15 +151,27 @@ export class AnnotationsService {
 
   async delete(id: string, ifMatch: string | undefined, user: string): Promise<void> {
     const expected = parseIfMatch(ifMatch);
-    await this.repository.transaction(async (db) => {
-      const current = await this.loadExisting(id, db);
-      await this.authz.assertCanWrite(user, current.project_uri);
-      if (expected !== current.revision) throw Problems.revisionMismatch(current.revision);
+    try {
+      await this.repository.transaction(async (db) => {
+        const current = await this.loadExisting(id, db);
+        await this.authz.assertCanWrite(user, current.project_uri);
+        if (expected !== current.revision) throw Problems.revisionMismatch(current.revision);
+        // D29: never delete what a relation or chain still points at.
+        const referencedBy = await this.repository.findReferencedBy(id, MAX_REFERENCED_BY, db);
+        if (referencedBy.length > 0) throw Problems.referenced(id, referencedBy);
 
-      const deleted = await this.repository.deleteWithTombstone(id, current.revision, { user, now: new Date() }, db);
-      if (!deleted) throw Problems.revisionMismatch(current.revision + 1);
-    });
+        const deleted = await this.repository.deleteWithTombstone(id, current.revision, { user, now: new Date() }, db);
+        if (!deleted) throw Problems.revisionMismatch(current.revision + 1);
+      });
+    } catch (error) {
+      // A relation or chain referencing it committed after the check: the foreign key refused the delete.
+      if (isForeignKeyViolation(error)) {
+        throw Problems.referenced(id, await this.repository.findReferencedBy(id, MAX_REFERENCED_BY));
+      }
+      throw error;
+    }
   }
+
 
   async list(query: ListAnnotationsQuery, user: string): Promise<AnnotationPage> {
     if (!query.project && !query.target && !query.schema && !query.origin) throw Problems.missingFilter();
@@ -180,6 +192,9 @@ export class AnnotationsService {
     throw (await this.repository.isTombstoned(id, db)) ? Problems.deleted(id) : Problems.notFound(id);
   }
 }
+
+/** How many referencing relations/chains a 409 lists. */
+const MAX_REFERENCED_BY = 100;
 
 const isUniqueViolation = (error: unknown): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';

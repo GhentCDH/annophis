@@ -98,7 +98,19 @@ export class AnnotationRepository {
     return db.annotation.findMany({ where: { id: { in: ids } }, select: { id: true, project_uri: true } });
   }
 
-  /** Deletes (targets cascade) and records a tombstone, if the revision matches. */
+  /** Ids of the relations and chains that reference `id` (any role), at most `take`, in id order. */
+  async findReferencedBy(id: string, take: number, db: Db = this.prisma): Promise<string[]> {
+    const rows = await db.annotation_ref.findMany({
+      where: { ref_annotation_id: id },
+      select: { annotation_id: true },
+      distinct: ['annotation_id'],
+      orderBy: { annotation_id: 'asc' },
+      take,
+    });
+    return rows.map((row) => row.annotation_id);
+  }
+
+  /** Deletes (its targets and own refs cascade) and records a tombstone, if the revision matches. */
   async deleteWithTombstone(id: string, expectedRevision: number, ctx: WriteContext, db: Db): Promise<boolean> {
     const { count } = await db.annotation.deleteMany({ where: { id, revision: expectedRevision } });
     if (count === 0) return false;

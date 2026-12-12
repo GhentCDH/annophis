@@ -117,4 +117,33 @@ describe('relations and chains', () => {
     const res = await http().post('/annotations').send(aRelation(x, y)).expect(422);
     expect(res.body.errors).toEqual([expect.objectContaining({ pointer: '/refs/1/annotationId', code: 'ref-not-found' })]);
   });
+
+  describe('deleting a referenced annotation (D29)', () => {
+    it('refuses with 409 and lists what references it', async () => {
+      const relation = await create(aRelation(x, y));
+      const res = await http().delete(`/annotations/${x}`).set('If-Match', '"1"').expect(409);
+      expect(res.body).toMatchObject({ type: 'urn:annophis:problem:annotation-referenced', referencedBy: [relation.id] });
+      await http().get(`/annotations/${x}`).expect(200);
+    });
+
+    it('allows it once the relation is deleted first', async () => {
+      const relation = await create(aRelation(x, y));
+      await http().delete(`/annotations/${relation.id}`).set('If-Match', '"1"').expect(204);
+      await http().delete(`/annotations/${x}`).set('If-Match', '"1"').expect(204);
+    });
+
+    it('refuses deleting a chain member, naming the chain', async () => {
+      const chain = await create(aChain([y, z]));
+      const res = await http().delete(`/annotations/${z}`).set('If-Match', '"1"').expect(409);
+      expect(res.body.referencedBy).toEqual([chain.id]);
+    });
+
+    it('answers 409, not 500, when a ref is added between the check and the delete', async () => {
+      const relation = await create(aRelation(x, y));
+      // The reference check ran before the relation committed:
+      vi.spyOn(app.get(AnnotationRepository), 'findReferencedBy').mockResolvedValueOnce([]);
+      const res = await http().delete(`/annotations/${x}`).set('If-Match', '"1"').expect(409);
+      expect(res.body).toMatchObject({ type: 'urn:annophis:problem:annotation-referenced', referencedBy: [relation.id] });
+    });
+  });
 });

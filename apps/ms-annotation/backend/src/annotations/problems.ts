@@ -39,4 +39,12 @@ export const Problems = {
     new ProblemException({ status: 400, type: 'invalid-cursor', title: 'Invalid cursor', detail: 'Use the nextCursor value of a previous page' }),
   invalidRefs: (errors: RefError[]) =>
     new ProblemException({ status: 422, type: 'validation-failed', title: 'Validation failed', extensions: { errors } }),
+  referenced: (id: string, referencedBy: string[]) =>
+    new ProblemException({
+      status: 409,
+      type: 'annotation-referenced',
+      title: 'Annotation is referenced',
+      detail: `Annotation ${id} is referenced by relations or chains; delete those first`,
+      extensions: { referencedBy },
+    }),
 };
