@@ -7,7 +7,6 @@ import {
   HttpCode,
   Inject,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -21,6 +20,7 @@ import type { Response } from 'express';
 import type { Annotation, AnnotationPage } from '@annophis/contracts';
 import { ServiceAuthGuard } from '@annophis/service-auth';
 
+import { UuidParamPipe } from '../common';
 import { CurrentUser } from '../auth/current-user.decorator';
 
 import {
@@ -63,7 +63,7 @@ export class AnnotationsController {
   @Get(':id')
   @ApiOkResponse({ type: AnnotationDto })
   async get(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', UuidParamPipe) id: string,
     @CurrentUser() user: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<Annotation> {
@@ -75,7 +75,7 @@ export class AnnotationsController {
   @Put(':id')
   @ApiOkResponse({ type: AnnotationDto })
   async replace(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', UuidParamPipe) id: string,
     @Body() dto: ReplaceAnnotationDto,
     @Headers('if-match') ifMatch: string | undefined,
     @CurrentUser() user: string,
@@ -89,7 +89,7 @@ export class AnnotationsController {
   @Patch(':id')
   @ApiOkResponse({ type: AnnotationDto })
   async patch(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', UuidParamPipe) id: string,
     @Body() dto: PatchAnnotationDto,
     @Headers('if-match') ifMatch: string | undefined,
     @CurrentUser() user: string,
@@ -103,7 +103,7 @@ export class AnnotationsController {
   @Delete(':id')
   @HttpCode(204)
   async delete(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', UuidParamPipe) id: string,
     @Headers('if-match') ifMatch: string | undefined,
     @CurrentUser() user: string,
   ): Promise<void> {

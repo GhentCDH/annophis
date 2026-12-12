@@ -89,7 +89,11 @@ describe('POST /annotations and GET /annotations/:id', () => {
   it('returns 404 for an unknown id and 400 for a malformed one', async () => {
     const missing = await http().get('/annotations/0199b0a0-0000-7000-8000-000000000099').expect(404);
     expect(missing.body.type).toBe('urn:annophis:problem:annotation-not-found');
-    await http().get('/annotations/not-a-uuid').expect(400);
+    const malformed = await http().get('/annotations/not-a-uuid').expect(400);
+    expect(malformed.body).toMatchObject({
+      type: 'urn:annophis:problem:invalid-parameters',
+      errors: [expect.objectContaining({ parameter: 'id' })],
+    });
   });
 });
 

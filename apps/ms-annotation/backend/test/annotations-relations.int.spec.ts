@@ -49,6 +49,34 @@ describe('relations and chains', () => {
     expect(created.refs.map((ref: { annotationId: string }) => ref.annotationId)).toEqual([z, x, y]);
   });
 
+  it('accepts ref ids in upper case and stores them in lower case', async () => {
+    const created = await create(aRelation(x.toUpperCase(), y.toUpperCase()));
+    expect(created.refs).toEqual([
+      { role: 'from', annotationId: x },
+      { role: 'to', annotationId: y },
+    ]);
+  });
+
+  it('rejects a self reference also when the path id is in upper case', async () => {
+    const chain = await create(aChain([x, y]));
+    const res = await http()
+      .put(`/annotations/${chain.id.toUpperCase()}`)
+      .set('If-Match', '"1"')
+      .send(aChain([x, chain.id]))
+      .expect(422);
+    expect(res.body.errors).toEqual([expect.objectContaining({ code: 'ref-self' })]);
+  });
+
+  it('treats a retry with the same ids in upper case as the same content', async () => {
+    const id = '0199b0a0-0000-7000-8000-0000000000bb';
+    await http().post('/annotations').send(aRelation(x, y, { id })).expect(201);
+    const retry = await http()
+      .post('/annotations')
+      .send(aRelation(x.toUpperCase(), y.toUpperCase(), { id: id.toUpperCase() }))
+      .expect(200);
+    expect(retry.body).toMatchObject({ id, revision: 1 });
+  });
+
   it('rejects a ref to an unknown annotation with a 422 pointing at it', async () => {
     const res = await http().post('/annotations').send(aRelation(x, '0199b0a0-0000-7000-8000-000000000099')).expect(422);
     expect(res.body).toMatchObject({

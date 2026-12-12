@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { targetSchema, type Target } from './target';
 import { AbsoluteUri } from '@annophis/domain-types';
 
-import { type Ref, refSchema } from './ref';
+import { annotationId, type Ref, refSchema } from './ref';
 import { statusCode } from './status-code';
 import { checkStorableText } from './storable-text';
 
@@ -78,7 +78,7 @@ export type AnnotationInput = z.output<typeof annotationInputSchema>;
 
 /** Body of POST: like PUT, plus an optional client-supplied id (D32). */
 export const createAnnotationSchema = annotationFields
-  .extend({ id: z.uuid().optional() })
+  .extend({ id: annotationId.optional() })
   .superRefine(checkKindStructure)
   .superRefine((value, ctx) => checkStorableText(value, ctx));
 export type CreateAnnotationInput = z.output<typeof createAnnotationSchema>;
