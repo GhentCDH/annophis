@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { type Annotation, supportedKinds } from './annotation';
+import { type Annotation, annotationKinds } from './annotation';
 import { AbsoluteUri } from '@annophis/domain-types';
 
 import { statusCode } from './status-code';
@@ -12,11 +12,15 @@ export const listAnnotationsQuerySchema = z.strictObject({
   schema: AbsoluteUri.optional(),
   schemaPrefix: z.stringbool().optional(),
   layer: AbsoluteUri.optional(),
-  kind: z.enum(supportedKinds).optional(),
+  kind: z.enum(annotationKinds).optional(),
   status: statusCode.optional(),
   creator: AbsoluteUri.optional(),
   generator: AbsoluteUri.optional(),
   origin: AbsoluteUri.optional(),
+  /** Relations and chains that point at this annotation (any role). */
+  ref: z.uuid().optional(),
+  /** Relations and chains that point at annotations on this text (versioned source or documentUri). */
+  refTarget: AbsoluteUri.optional(),
   limit: z.coerce.number().int().min(1).max(1000).default(100),
   cursor: z.string().min(1).optional(),
 });

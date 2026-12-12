@@ -43,6 +43,7 @@ describe('annotation mapper', () => {
         { source: 'https://t.example/1', selectors: [{ type: 'X' }], coveredText: 'κ' },
         { source: 'https://t.example/2', selectors: [{ type: 'X' }] },
       ],
+      refs: [],
     });
   });
 
@@ -52,6 +53,6 @@ describe('annotation mapper', () => {
 
   it('extracts only client content, so server fields never affect comparisons', () => {
     const fields = clientFields(toAnnotation(row));
-    expect(Object.keys(fields).sort()).toEqual(['body', 'kind', 'layerUri', 'projectUri', 'schemaUri', 'status', 'targets']);
+    expect(Object.keys(fields).sort()).toEqual(['body', 'kind', 'layerUri', 'projectUri', 'refs', 'schemaUri', 'status', 'targets']);
   });
 });

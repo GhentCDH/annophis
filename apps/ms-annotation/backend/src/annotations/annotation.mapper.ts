@@ -1,3 +1,4 @@
+import { canonicalRefs } from '@annophis/contracts';
 import type { Annotation, AnnotationInput, Target } from '@annophis/contracts';
 
 import { Prisma } from '@ms-annotation/prisma';
@@ -34,6 +35,7 @@ export const toAnnotation = (row: AnnotationRow): Annotation => {
     originUri: row.origin_uri ?? undefined,
     confidence: row.confidence ?? undefined,
     targets: [...row.annotation_target].sort((a, b) => a.ordinal - b.ordinal).map(toTarget),
+    refs: [], // read from annotation_ref in Task 2.4
     creatorId: row.creator_id,
     revision: row.revision,
     createdAt: row.created_at.toISOString(),
@@ -66,5 +68,6 @@ export const clientFields = (source: AnnotationInput | Annotation): AnnotationIn
     originUri: source.originUri,
     confidence: source.confidence,
     targets: source.targets,
+    refs: canonicalRefs(source.refs),
   });
 };

@@ -15,4 +15,12 @@ describe('listAnnotationsQuerySchema', () => {
   it('caps the limit at 1000', () => {
     expect(listAnnotationsQuerySchema.safeParse({ limit: '1001' }).success).toBe(false);
   });
+
+  it('accepts ref (a uuid) and refTarget (an absolute URI)', () => {
+    expect(listAnnotationsQuerySchema.safeParse({ ref: 'x' }).success).toBe(false);
+    expect(listAnnotationsQuerySchema.safeParse({ refTarget: 'x' }).success).toBe(false);
+    expect(
+      listAnnotationsQuerySchema.parse({ ref: '0199b0a0-0000-7000-8000-00000000000a', refTarget: 'https://t.example/1', kind: 'chain' }),
+    ).toMatchObject({ ref: '0199b0a0-0000-7000-8000-00000000000a', refTarget: 'https://t.example/1', kind: 'chain' });
+  });
 });

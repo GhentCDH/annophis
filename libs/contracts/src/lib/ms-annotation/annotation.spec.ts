@@ -68,8 +68,50 @@ describe('createAnnotationSchema', () => {
     expect(issuePaths({ ...doc, targets: span.targets })).toEqual(['targets/0/selectors']);
   });
 
-  it('does not accept relation or chain yet (phase 2)', () => {
-    expect(issuePaths({ ...span, kind: 'relation' })).toEqual(['kind']);
+  describe('relations and chains', () => {
+    const A = '0199b0a0-0000-7000-8000-00000000000a';
+    const B = '0199b0a0-0000-7000-8000-00000000000b';
+    const C = '0199b0a0-0000-7000-8000-00000000000c';
+    const relation = {
+      ...span,
+      kind: 'relation',
+      targets: [],
+      refs: [
+        { role: 'from', annotationId: A },
+        { role: 'to', annotationId: B },
+      ],
+    };
+    const chain = { ...span, kind: 'chain', targets: [], refs: [A, B, C].map((id) => ({ role: 'member', annotationId: id })) };
+
+    it('accepts a relation and a chain', () => {
+      expect(issuePaths(relation)).toEqual([]);
+      expect(issuePaths(chain)).toEqual([]);
+    });
+
+    it('a relation needs exactly one from and one to, no members and no targets', () => {
+      expect(issuePaths({ ...relation, refs: [relation.refs[0]] })).toEqual(['refs']);
+      expect(issuePaths({ ...relation, refs: [...relation.refs, { role: 'member', annotationId: C }] })).toEqual(['refs']);
+      expect(issuePaths({ ...relation, targets: span.targets })).toEqual(['targets']);
+    });
+
+    it('a chain needs members only', () => {
+      expect(issuePaths({ ...chain, refs: [] })).toEqual(['refs']);
+      expect(issuePaths({ ...chain, refs: [...chain.refs, relation.refs[0]] })).toEqual(['refs']);
+    });
+
+    it('a chain lists each member once', () => {
+      expect(issuePaths({ ...chain, refs: [...chain.refs, chain.refs[0]] })).toEqual(['refs/3/annotationId']);
+    });
+
+    it('a span or document has no refs', () => {
+      expect(issuePaths({ ...span, refs: relation.refs })).toEqual(['refs']);
+    });
+
+    it('refs are strict', () => {
+      expect(issuePaths({ ...relation, refs: [{ role: 'from', annotationId: 'x' }, relation.refs[1]] })).toEqual([
+        'refs/0/annotationId',
+      ]);
+    });
   });
 });
 

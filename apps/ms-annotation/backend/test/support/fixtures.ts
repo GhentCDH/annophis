@@ -26,6 +26,7 @@ export function aSpanAnnotation(overrides: Partial<AnnotationInput> & { id?: str
         coveredText: 'Αὐρήλιος Ἰσίδωρος',
       },
     ],
+    refs: [],
     ...overrides,
   };
 }
