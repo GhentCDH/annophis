@@ -34,7 +34,7 @@ export const Problems = {
   projectImmutable: () =>
     new ProblemException({ status: 409, type: 'project-immutable', title: 'Project cannot change', detail: 'projectUri of an existing annotation cannot be changed' }),
   missingFilter: () =>
-    new ProblemException({ status: 400, type: 'missing-filter', title: 'Missing filter', detail: 'Give at least one of: project, target, schema, origin' }),
+    new ProblemException({ status: 400, type: 'missing-filter', title: 'Missing filter', detail: 'Give at least one of: project, target, schema, origin, ref, refTarget' }),
   invalidCursor: () =>
     new ProblemException({ status: 400, type: 'invalid-cursor', title: 'Invalid cursor', detail: 'Use the nextCursor value of a previous page' }),
   invalidRefs: (errors: RefError[]) =>

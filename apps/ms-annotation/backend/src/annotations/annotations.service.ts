@@ -174,7 +174,9 @@ export class AnnotationsService {
 
 
   async list(query: ListAnnotationsQuery, user: string): Promise<AnnotationPage> {
-    if (!query.project && !query.target && !query.schema && !query.origin) throw Problems.missingFilter();
+    if (!query.project && !query.target && !query.schema && !query.origin && !query.ref && !query.refTarget) {
+      throw Problems.missingFilter();
+    }
     const afterId = query.cursor ? decodeCursor(query.cursor) : undefined;
     const scope = await this.authz.listScope(user);
 
