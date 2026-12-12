@@ -1,5 +1,8 @@
 import { ProblemException } from '../common';
 
+/** One invalid ref in a 422 (design §5, check 3). */
+export type RefError = { pointer: string; code: 'ref-not-found' | 'ref-other-project' | 'ref-self'; message: string };
+
 /** Every error the annotations API can return, in one place. */
 export const Problems = {
   notFound: (id: string) =>
@@ -34,4 +37,6 @@ export const Problems = {
     new ProblemException({ status: 400, type: 'missing-filter', title: 'Missing filter', detail: 'Give at least one of: project, target, schema, origin' }),
   invalidCursor: () =>
     new ProblemException({ status: 400, type: 'invalid-cursor', title: 'Invalid cursor', detail: 'Use the nextCursor value of a previous page' }),
+  invalidRefs: (errors: RefError[]) =>
+    new ProblemException({ status: 422, type: 'validation-failed', title: 'Validation failed', extensions: { errors } }),
 };

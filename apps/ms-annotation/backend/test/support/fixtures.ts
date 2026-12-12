@@ -30,3 +30,36 @@ export function aSpanAnnotation(overrides: Partial<AnnotationInput> & { id?: str
     ...overrides,
   };
 }
+
+/** A relation between two annotations (no targets: it points at them through refs). */
+export const aRelation = (
+  fromId: string,
+  toId: string,
+  overrides: Partial<AnnotationInput> & { id?: string } = {},
+): AnnotationInput & { id?: string } => ({
+  projectUri: PROJECT,
+  layerUri: 'https://id.annophis.example/layers/relations',
+  schemaUri: 'https://id.annophis.example/layers/relations/1',
+  kind: 'relation',
+  status: 'suggested',
+  body: { type: 'son-of' },
+  targets: [],
+  refs: [
+    { role: 'from', annotationId: fromId },
+    { role: 'to', annotationId: toId },
+  ],
+  ...overrides,
+});
+
+/** A chain of annotations, in the given order. */
+export const aChain = (memberIds: string[], overrides: Partial<AnnotationInput> & { id?: string } = {}): AnnotationInput & { id?: string } => ({
+  projectUri: PROJECT,
+  layerUri: 'https://id.annophis.example/layers/chains',
+  schemaUri: 'https://id.annophis.example/layers/chains/1',
+  kind: 'chain',
+  status: 'suggested',
+  body: { referent: 'Aurelius Isidorus' },
+  targets: [],
+  refs: memberIds.map((annotationId) => ({ role: 'member' as const, annotationId })),
+  ...overrides,
+});

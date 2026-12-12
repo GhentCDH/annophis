@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { clientFields, toAnnotation, toTargetCreates, type AnnotationRow } from './annotation.mapper';
+import { clientFields, toAnnotation, toRefCreates, toTargetCreates, type AnnotationRow } from './annotation.mapper';
+import { OWN_REFS } from './prisma-names';
 
 const row: AnnotationRow = {
   id: '0199b0a0-0000-7000-8000-000000000001',
@@ -22,7 +23,11 @@ const row: AnnotationRow = {
     { annotation_id: 'a', ordinal: 1, source_uri: 'https://t.example/2', document_uri: null, selectors: [{ type: 'X' }], covered_text: null },
     { annotation_id: 'a', ordinal: 0, source_uri: 'https://t.example/1', document_uri: null, selectors: [{ type: 'X' }], covered_text: 'κ' },
   ],
+  [OWN_REFS]: [],
 };
+
+const A = '0199b0a0-0000-7000-8000-00000000000a';
+const B = '0199b0a0-0000-7000-8000-00000000000b';
 
 describe('annotation mapper', () => {
   it('maps a row to the camelCase API shape, ordering targets and omitting nulls', () => {
@@ -54,5 +59,36 @@ describe('annotation mapper', () => {
   it('extracts only client content, so server fields never affect comparisons', () => {
     const fields = clientFields(toAnnotation(row));
     expect(Object.keys(fields).sort()).toEqual(['body', 'kind', 'layerUri', 'projectUri', 'refs', 'schemaUri', 'status', 'targets']);
+  });
+
+  it('maps owned refs in canonical order, members by ordinal', () => {
+    const chain: AnnotationRow = {
+      ...row,
+      kind: 'chain',
+      annotation_target: [],
+      [OWN_REFS]: [
+        { annotation_id: row.id, role: 'member', ordinal: 1, ref_annotation_id: B },
+        { annotation_id: row.id, role: 'member', ordinal: 0, ref_annotation_id: A },
+      ],
+    };
+    expect(toAnnotation(chain).refs).toEqual([
+      { role: 'member', annotationId: A },
+      { role: 'member', annotationId: B },
+    ]);
+  });
+
+  it('numbers members by position and gives from/to ordinal 0', () => {
+    const creates = toRefCreates([
+      { role: 'from', annotationId: A },
+      { role: 'to', annotationId: B },
+      { role: 'member', annotationId: B },
+      { role: 'member', annotationId: A },
+    ]);
+    expect(creates.map((c) => [c.role, c.ordinal, c.ref_annotation_id])).toEqual([
+      ['from', 0, A],
+      ['to', 0, B],
+      ['member', 0, B],
+      ['member', 1, A],
+    ]);
   });
 });

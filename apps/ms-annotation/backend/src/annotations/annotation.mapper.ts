@@ -1,11 +1,22 @@
 import { canonicalRefs } from '@annophis/contracts';
-import type { Annotation, AnnotationInput, Target } from '@annophis/contracts';
+import type { Annotation, AnnotationInput, Ref, Target } from '@annophis/contracts';
 
 import { Prisma } from '@ms-annotation/prisma';
 
-/** An annotation row with its targets. Prisma names are the database names (db pull). */
-export type AnnotationRow = Prisma.annotationGetPayload<{ include: { annotation_target: true } }>;
+import { OWN_REFS } from './prisma-names';
+
+/** An annotation row with its targets and the refs it owns. Prisma names are the database names (db pull). */
+export type AnnotationRow = Prisma.annotationGetPayload<{ include: { annotation_target: true; [OWN_REFS]: true } }>;
 type TargetRow = AnnotationRow['annotation_target'][number];
+type RefRow = AnnotationRow[typeof OWN_REFS][number];
+
+/** Owned ref rows → API refs: `from`, `to`, then members by ordinal. */
+const toRefs = (rows: RefRow[]): Ref[] =>
+  canonicalRefs(
+    [...rows]
+      .sort((a, b) => a.ordinal - b.ordinal)
+      .map((row) => ({ role: row.role as Ref['role'], annotationId: row.ref_annotation_id })),
+  );
 
 /** Removes keys whose value is undefined, so optional fields are absent rather than undefined. */
 const compact = <T extends object>(value: T): T => {
@@ -35,7 +46,7 @@ export const toAnnotation = (row: AnnotationRow): Annotation => {
     originUri: row.origin_uri ?? undefined,
     confidence: row.confidence ?? undefined,
     targets: [...row.annotation_target].sort((a, b) => a.ordinal - b.ordinal).map(toTarget),
-    refs: [], // read from annotation_ref in Task 2.4
+    refs: toRefs(row[OWN_REFS]),
     creatorId: row.creator_id,
     revision: row.revision,
     createdAt: row.created_at.toISOString(),
@@ -52,6 +63,16 @@ export const toTargetCreates = (targets: Target[]): Omit<Prisma.annotation_targe
     document_uri: target.documentUri ?? null,
     selectors: target.selectors ? (target.selectors as Prisma.InputJsonValue) : Prisma.DbNull,
     covered_text: target.coveredText ?? null,
+  }));
+};
+
+/** API refs → ref rows: members are numbered by their position, `from`/`to` get ordinal 0. */
+export const toRefCreates = (refs: Ref[]): Omit<Prisma.annotation_refCreateManyInput, 'annotation_id'>[] => {
+  let member = 0;
+  return refs.map((ref) => ({
+    role: ref.role,
+    ordinal: ref.role === 'member' ? member++ : 0,
+    ref_annotation_id: ref.annotationId,
   }));
 };
 

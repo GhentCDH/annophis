@@ -5,7 +5,8 @@ import type { AnnotationInput } from '@annophis/contracts';
 import { type Prisma } from '@ms-annotation/prisma';
 import { PrismaService } from '../prisma/prisma.service';
 
-import { type AnnotationRow, toTargetCreates } from './annotation.mapper';
+import { type AnnotationRow, toRefCreates, toTargetCreates } from './annotation.mapper';
+import { OWN_REFS } from './prisma-names';
 
 export type Db = Prisma.TransactionClient;
 
@@ -15,7 +16,11 @@ export type WriteContext = {
   now: Date;
 };
 
-const withTargets = { annotation_target: { orderBy: { ordinal: 'asc' } } } as const;
+/** Everything an annotation's representation needs: its targets and the refs it owns. */
+const withContent = {
+  annotation_target: { orderBy: { ordinal: 'asc' } },
+  [OWN_REFS]: { orderBy: [{ role: 'asc' }, { ordinal: 'asc' }] },
+} satisfies Prisma.annotationInclude;
 
 const scalarFields = (fields: AnnotationInput) => {
   return {
@@ -41,7 +46,7 @@ export class AnnotationRepository {
   }
 
   findById(id: string, db: Db = this.prisma): Promise<AnnotationRow | null> {
-    return db.annotation.findUnique({ where: { id }, include: withTargets });
+    return db.annotation.findUnique({ where: { id }, include: withContent });
   }
 
   async isTombstoned(id: string, db: Db = this.prisma): Promise<boolean> {
@@ -59,12 +64,13 @@ export class AnnotationRepository {
         modified_at: ctx.now,
         modified_by: ctx.user,
         annotation_target: { createMany: { data: toTargetCreates(fields.targets) } },
+        [OWN_REFS]: { createMany: { data: toRefCreates(fields.refs) } },
       },
-      include: withTargets,
+      include: withContent,
     });
   }
 
-  /** Replaces content and targets if the stored revision is `expectedRevision`; null otherwise. */
+  /** Replaces content, targets and refs if the stored revision is `expectedRevision`; null otherwise. */
   async replace(
     id: string,
     expectedRevision: number,
@@ -82,7 +88,14 @@ export class AnnotationRepository {
     await db.annotation_target.createMany({
       data: toTargetCreates(fields.targets).map((target) => ({ ...target, annotation_id: id })),
     });
-    return db.annotation.findUniqueOrThrow({ where: { id }, include: withTargets });
+    await db.annotation_ref.deleteMany({ where: { annotation_id: id } });
+    await db.annotation_ref.createMany({ data: toRefCreates(fields.refs).map((ref) => ({ ...ref, annotation_id: id })) });
+    return db.annotation.findUniqueOrThrow({ where: { id }, include: withContent });
+  }
+
+  /** The annotations these ids point at that still exist, with their project. */
+  findRefTargets(ids: string[], db: Db = this.prisma): Promise<{ id: string; project_uri: string }[]> {
+    return db.annotation.findMany({ where: { id: { in: ids } }, select: { id: true, project_uri: true } });
   }
 
   /** Deletes (targets cascade) and records a tombstone, if the revision matches. */
@@ -97,7 +110,7 @@ export class AnnotationRepository {
   list(where: Prisma.annotationWhereInput, take: number, afterId?: string): Promise<AnnotationRow[]> {
     return this.prisma.annotation.findMany({
       where: afterId ? { AND: [where, { id: { gt: afterId } }] } : where,
-      include: withTargets,
+      include: withContent,
       orderBy: { id: 'asc' },
       take,
     });
