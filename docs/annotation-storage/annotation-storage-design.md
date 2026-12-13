@@ -404,7 +404,7 @@ Errors use RFC 9457 `application/problem+json`.
 | Method & path | Purpose | Notes |
 |---|---|---|
 | `POST /annotations` | create one | `projectUri` in the body; optional client-supplied `id` (see below). Returns `201`, `Location`, `ETag: "<revision>"` |
-| `POST /annotations:batch` | bulk create or update (ML output, imports) | up to 1000 items; optional client-supplied `id` per item; one result per item; valid items committed together |
+| `POST /annotations:batch` | bulk create (ML output, imports) | `{items: [...]}`, up to 1000 items; creates only, with the client-id rules per item (an existing id with the same content is `exists`); items may reference annotations created earlier in the same batch; one result per item; valid items committed together. Updates go through `PUT`/`PATCH` |
 | `GET /annotations/{id}` | read one | `ETag` |
 | `PUT /annotations/{id}` | full replace | requires `If-Match`; `412` on conflict; `projectUri` can't change |
 | `PATCH /annotations/{id}` | partial update (JSON Merge Patch), e.g. `{"status":"accepted"}` | requires `If-Match` |
@@ -420,9 +420,10 @@ List filters, which can be combined:
 | `schema=` | `schemaUri`; add `&schemaPrefix=true` to match all versions of a schema |
 | `layer=`, `kind=`, `status=`, `creator=`, `generator=` | the corresponding column |
 | `origin=` | `originUri`, e.g. all annotations from one ML hub run |
-| `ref=` | relations or chains that point at this annotation id |
+| `ref=` | relations or chains that point at this annotation id (any role); with `kind=chain`, the chains it belongs to |
+| `refTarget=` | relations or chains with a ref to an annotation whose target is this text (`source_uri` or `documentUri`): all relations on a document |
 
-At least one of `project`, `target`, `schema`, `origin` or `ref` is required, so an
+At least one of `project`, `target`, `schema`, `origin`, `ref` or `refTarget` is required, so an
 accidental request can't scan every annotation.
 
 ### Limits (D34)
@@ -436,12 +437,16 @@ All configurable; these are the defaults.
 | targets per annotation | 100 |
 | selectors per target | 50 |
 | size of one target's selectors | 64 KB |
+| refs per annotation (not in D34; bounds chains) | 1000 |
+| HTTP request body | 10 MB |
 | outbox: keep published rows | 7 days |
 | JetStream retention of `ANNOTATIONS` | 30 days |
 | max deliveries per event and consumer | 5 (with backoff) |
 
-A request over a limit returns `413` (whole request too large) or `422` (an item or field
-over its limit, with a pointer to it).
+A request over a limit returns `413` (whole request too large, or more batch items than allowed:
+problem type `too-many-items`) or `422` (an item or field over its limit, with a pointer to it and
+code `too-large` or `too-many`). Environment variables: `LIMIT_BATCH_ITEMS`, `LIMIT_BODY_BYTES`,
+`LIMIT_TARGETS`, `LIMIT_SELECTORS_PER_TARGET`, `LIMIT_SELECTOR_BYTES`, `LIMIT_REFS`, `MAX_REQUEST_BYTES`.
 
 ### Client-supplied ids (D32)
 
@@ -638,18 +643,20 @@ for instant feedback. Storage's check stays the authoritative one.
 
 | Status | When |
 |---|---|
-| `400` | malformed JSON or parameters, or a list request without `project`, `target`, `schema`, `origin` or `ref` |
+| `400` | malformed JSON (`about:blank`); malformed query or path parameters (`invalid-parameters`, `errors: [{parameter, code, message}]`); a list request without `project`, `target`, `schema`, `origin`, `ref` or `refTarget` (`missing-filter`); a garbled cursor (`invalid-cursor`) |
 | `404` | the annotation doesn't exist |
 | `410` | the annotation existed and was deleted (its id is in `annotation_tombstone`) |
 | `409` | deleting an annotation that relations or chains still reference (D29), changing `projectUri`, or creating a client-supplied `id` that already exists with different content (problem type `annotation-exists`) |
 | `412` | the `If-Match` revision is stale |
-| `413` | the request is larger than the configured limit |
-| `422` | validation failed: `errors: [{pointer: "/body/entityType", message}]` |
+| `413` | the request is larger than the configured limit, or a batch has more items than allowed (`too-many-items`) |
+| `422` | validation failed (`validation-failed`): `errors: [{pointer: "/body/entityType", code?, message}]`, including invalid refs (`ref-not-found`, `ref-other-project`, `ref-self`) and size limits (`too-large`, `too-many`) |
 | `428` | `If-Match` missing on `PUT`, `PATCH` or `DELETE` |
 | `503` + `Retry-After` | the schema service is unreachable and the annotation schema isn't cached |
 
-- **Batch writes** return `200` with one result per item (`{index, id?, status, errors?}`).
-  Valid items commit in one transaction.
+- **Batch writes** return `200` with one result per item: `{index, status: created | exists | failed,
+  id?, revision?, problem?}`, where `problem` is the document the single endpoint would return for that
+  item (pointers relative to the item). Valid items commit in one transaction; each item runs in a
+  savepoint, so a failing item never takes the others down.
 - **Relay** failures are retried with backoff and never affect writes. Alerts fire on the
   number of unpublished outbox rows and on the age of the oldest one.
 
@@ -817,3 +824,18 @@ ALTER TABLE annotation
   a sequential scan of `annotation_ref` at this size (a quarter of the spans match, so that is the cheaper plan);
   whether it switches to the index at a few million annotations is for the phase 6 load checks. No
   denormalization needed.
+
+## Implementation notes (phase 3, 2026-12)
+
+- **Limits (D34):** configurable through env (see "Limits"), checked by one function on every write
+  (create, `PUT`, `PATCH` on the merged result, every batch item); every violation is reported at once.
+  Added beyond D34: refs per annotation (1000) and the HTTP request size (10 MB).
+- **Batch (`POST /annotations:batch`):** creates only (P3-1); `{items}` in, `{results}` out, one result per
+  item in order (P3-2, P3-3). Items run in order in one transaction, each in a savepoint (P3-4), so a
+  validation, ref or conflict failure, or a unique/foreign-key violation from a concurrent writer, fails that
+  item only. Items may reference annotations created earlier in the same batch; a ref to a later or failed
+  item is `ref-not-found` (P3-5). More than `LIMIT_BATCH_ITEMS` items → 413 `too-many-items`. The single
+  `POST /annotations` and every batch item share one create path, so they behave identically.
+- **Batch load check** (`nx run ms-annotation-backend:load-check`, developer laptop, PostgreSQL 18 in
+  Testcontainers): 1000 new spans **3.6 s**; the same 1000 re-sent (all `exists`) **1.5 s**; 500 spans plus
+  500 relations between them **2.5 s**.

@@ -21,7 +21,7 @@ and request validation behave as in production.
 | `pnpm nx serve ms-annotation-backend` | run the service, rebuild and restart on change |
 | `pnpm nx test ms-annotation-backend` | unit tests (`src/**/*.spec.ts`) |
 | `pnpm nx run ms-annotation-backend:integration` | integration tests against a throwaway PostgreSQL 18 (Testcontainers; Docker must run) |
-| `pnpm nx run ms-annotation-backend:load-check` | relations load check (design §8): seeds ~32,000 annotations in a throwaway Postgres, prints timings and checks the query plans; on demand, not in CI |
+| `pnpm nx run ms-annotation-backend:load-check` | relations and batch load checks (design §8) in a throwaway Postgres; prints timings and checks query plans; on demand, not in CI |
 | `pnpm nx run ms-annotation-backend:db-deploy` | apply pending SQL migrations (e.g. after pulling) |
 | `pnpm nx run ms-annotation-backend:db-pull` | regenerate `prisma/schema.prisma` after adding a migration |
 | `pnpm nx run ms-annotation-backend:prisma-generate` | regenerate the Prisma client (`generated/ms-annotation/prisma`) |
@@ -37,6 +37,17 @@ and request validation behave as in production.
 - `GET /annotations?ref=<id>`: relations and chains pointing at an annotation; add `kind=chain` for the chains
   it belongs to (members in order). `GET /annotations?refTarget=<text uri>`: all relations and chains on a text
   (versioned `source` or unversioned `documentUri`): the editor's "open a document" read.
+
+## Batches and limits
+
+- `POST /annotations:batch` with `{ "items": [ … ] }` (up to 1000 create bodies) answers `200` with
+  `{ "results": [{ index, status: "created" | "exists" | "failed", id?, revision?, problem? }] }`. Valid items
+  are committed together; a failed item carries the same problem document `POST /annotations` would return.
+  Send client-supplied `id`s, so a crashed job can re-send the same batch: done items come back as `exists`.
+- Items may reference annotations created earlier in the same batch (spans first, then their relations).
+- Limits (env, D34 defaults): `LIMIT_BATCH_ITEMS=1000`, `LIMIT_BODY_BYTES=65536`, `LIMIT_TARGETS=100`,
+  `LIMIT_SELECTORS_PER_TARGET=50`, `LIMIT_SELECTOR_BYTES=65536`, `LIMIT_REFS=1000`, `MAX_REQUEST_BYTES=10mb`.
+  Over a field limit → 422 with a pointer; too many items or too large a request → 413.
 
 ## Changing the database
 
