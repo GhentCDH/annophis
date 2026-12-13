@@ -51,4 +51,11 @@ export const Problems = {
     }),
   overLimit: (errors: LimitError[]) =>
     new ProblemException({ status: 422, type: 'validation-failed', title: 'Validation failed', extensions: { errors } }),
+  tooManyItems: (count: number, max: number) =>
+    new ProblemException({
+      status: 413,
+      type: 'too-many-items',
+      title: 'Too many items',
+      detail: `A batch takes at most ${max} items; this one has ${count}`,
+    }),
 };

@@ -41,8 +41,21 @@ const scalarFields = (fields: AnnotationInput) => {
 export class AnnotationRepository {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-  transaction<T>(fn: (db: Db) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(fn);
+  transaction<T>(fn: (db: Db) => Promise<T>, options?: { timeout?: number; maxWait?: number }): Promise<T> {
+    return this.prisma.$transaction(fn, options);
+  }
+
+  /** Savepoints let a batch roll back one item without losing the others (`name` is a fixed identifier). */
+  async savepoint(db: Db, name: string): Promise<void> {
+    await db.$executeRawUnsafe(`SAVEPOINT ${name}`);
+  }
+
+  async releaseSavepoint(db: Db, name: string): Promise<void> {
+    await db.$executeRawUnsafe(`RELEASE SAVEPOINT ${name}`);
+  }
+
+  async rollbackToSavepoint(db: Db, name: string): Promise<void> {
+    await db.$executeRawUnsafe(`ROLLBACK TO SAVEPOINT ${name}`);
   }
 
   findById(id: string, db: Db = this.prisma): Promise<AnnotationRow | null> {

@@ -5,12 +5,20 @@ import { ConfigService } from '@nestjs/config';
 import jsonMergePatch from 'json-merge-patch';
 import { ZodValidationException } from 'nestjs-zod';
 
-import { annotationInputSchema } from '@annophis/contracts';
-import type { Annotation, AnnotationInput, AnnotationPage, CreateAnnotationInput, ListAnnotationsQuery } from '@annophis/contracts';
+import { annotationInputSchema, createAnnotationSchema } from '@annophis/contracts';
+import type {
+  Annotation,
+  AnnotationInput,
+  AnnotationPage,
+  BatchItemResult,
+  BatchResponse,
+  CreateAnnotationInput,
+  ListAnnotationsQuery,
+} from '@annophis/contracts';
 import { Prisma } from '@ms-annotation/prisma';
 
 import { AUTHORIZATION_HOOK, type AuthorizationHook } from '../auth/authorization-hook';
-import { ProblemException } from '../common';
+import { ProblemException, toProblemDetails } from '../common';
 import type { Env } from '../config/env.schema';
 
 import { buildAnnotationWhere } from './annotation-query';
@@ -30,12 +38,14 @@ export type CreateOutcome = { annotation: Annotation; created: boolean };
 @Injectable()
 export class AnnotationsService {
   private readonly limits: Limits;
+  private readonly maxBatchItems: number;
 
   constructor(
     @Inject(AnnotationRepository) private readonly repository: AnnotationRepository,
     @Inject(AUTHORIZATION_HOOK) private readonly authz: AuthorizationHook,
     @Inject(ConfigService) config: ConfigService<Env, true>,
   ) {
+    this.maxBatchItems = config.get('LIMIT_BATCH_ITEMS', { infer: true });
     this.limits = limitsFrom({
       LIMIT_BODY_BYTES: config.get('LIMIT_BODY_BYTES', { infer: true }),
       LIMIT_TARGETS: config.get('LIMIT_TARGETS', { infer: true }),
@@ -59,6 +69,47 @@ export class AnnotationsService {
       if (explained instanceof ProblemException) throw explained;
       if (explained) return explained;
       throw error;
+    }
+  }
+
+  /**
+   * POST /annotations:batch (P3-1…P3-5): creates in order, in one transaction, each item in a savepoint, so a
+   * failing item is rolled back alone and reported with the problem the single endpoint would give, while the
+   * valid items commit together. Earlier items are visible to later ref checks.
+   */
+  async batch(items: unknown[], user: string): Promise<BatchResponse> {
+    if (items.length > this.maxBatchItems) throw Problems.tooManyItems(items.length, this.maxBatchItems);
+    const results = await this.repository.transaction(
+      async (db) => {
+        const out: BatchItemResult[] = [];
+        for (const [index, item] of items.entries()) {
+          out.push(await this.batchItem(db, index, item, user));
+        }
+        return out;
+      },
+      { timeout: BATCH_TIMEOUT_MS, maxWait: 10_000 },
+    );
+    return { results };
+  }
+
+  private async batchItem(db: Db, index: number, item: unknown, user: string): Promise<BatchItemResult> {
+    const parsed = createAnnotationSchema.safeParse(item);
+    if (!parsed.success) return failed(index, new ZodValidationException(parsed.error));
+
+    await this.repository.savepoint(db, ITEM_SAVEPOINT);
+    try {
+      const { annotation, created } = await this.createIn(db, parsed.data, user);
+      await this.repository.releaseSavepoint(db, ITEM_SAVEPOINT);
+      return { index, status: created ? 'created' : 'exists', id: annotation.id, revision: annotation.revision };
+    } catch (error) {
+      await this.repository.rollbackToSavepoint(db, ITEM_SAVEPOINT);
+      const explained = await this.explainWriteError(error, parsed.data);
+      if (explained && !(explained instanceof ProblemException)) {
+        return { index, status: 'exists', id: explained.annotation.id, revision: explained.annotation.revision };
+      }
+      const problem = explained ?? error;
+      if (problem instanceof ProblemException || problem instanceof ZodValidationException) return failed(index, problem);
+      throw error; // not an item problem: the whole batch fails (and rolls back)
     }
   }
 
@@ -244,6 +295,18 @@ export class AnnotationsService {
     throw (await this.repository.isTombstoned(id, db)) ? Problems.deleted(id) : Problems.notFound(id);
   }
 }
+
+/** Items of a batch share one savepoint name: they run one after the other. */
+const ITEM_SAVEPOINT = 'batch_item';
+/** A batch of 1000 items needs more than Prisma's default 5 s interactive-transaction timeout. */
+const BATCH_TIMEOUT_MS = 60_000;
+
+/** A failed batch item: the problem the single endpoint would return, without `instance`. */
+const failed = (index: number, error: unknown): BatchItemResult => {
+  const problem = toProblemDetails(error);
+  delete problem.instance;
+  return { index, status: 'failed', problem };
+};
 
 /** How many referencing relations/chains a 409 lists. */
 const MAX_REFERENCED_BY = 100;
