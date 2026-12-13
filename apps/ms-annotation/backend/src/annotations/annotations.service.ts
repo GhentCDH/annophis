@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import jsonMergePatch from 'json-merge-patch';
 import { ZodValidationException } from 'nestjs-zod';
 
@@ -9,6 +10,7 @@ import type { Annotation, AnnotationInput, AnnotationPage, CreateAnnotationInput
 import { Prisma } from '@ms-annotation/prisma';
 
 import { AUTHORIZATION_HOOK, type AuthorizationHook } from '../auth/authorization-hook';
+import type { Env } from '../config/env.schema';
 
 import { buildAnnotationWhere } from './annotation-query';
 import { clientFields, toAnnotation } from './annotation.mapper';
@@ -17,19 +19,38 @@ import { AnnotationRepository } from './annotation.repository';
 import type { Db } from './annotation.repository';
 import { decodeCursor, encodeCursor } from './cursor';
 import { parseIfMatch } from './etag';
+import { checkLimits, type Limits, limitsFrom } from './limits';
 import { Problems } from './problems';
 import type { RefError } from './problems';
 
 @Injectable()
 export class AnnotationsService {
+  private readonly limits: Limits;
+
   constructor(
     @Inject(AnnotationRepository) private readonly repository: AnnotationRepository,
     @Inject(AUTHORIZATION_HOOK) private readonly authz: AuthorizationHook,
-  ) {}
+    @Inject(ConfigService) config: ConfigService<Env, true>,
+  ) {
+    this.limits = limitsFrom({
+      LIMIT_BODY_BYTES: config.get('LIMIT_BODY_BYTES', { infer: true }),
+      LIMIT_TARGETS: config.get('LIMIT_TARGETS', { infer: true }),
+      LIMIT_SELECTORS_PER_TARGET: config.get('LIMIT_SELECTORS_PER_TARGET', { infer: true }),
+      LIMIT_SELECTOR_BYTES: config.get('LIMIT_SELECTOR_BYTES', { infer: true }),
+      LIMIT_REFS: config.get('LIMIT_REFS', { infer: true }),
+    });
+  }
+
+  /** D34: refuse an annotation over a size limit, listing every violation. */
+  private assertWithinLimits(input: AnnotationInput): void {
+    const errors = checkLimits(input, this.limits);
+    if (errors.length > 0) throw Problems.overLimit(errors);
+  }
 
   async create(input: CreateAnnotationInput, user: string): Promise<{ annotation: Annotation; created: boolean }> {
     await this.authz.assertCanWrite(user, input.projectUri);
     const { id, ...fields } = input;
+    this.assertWithinLimits(fields);
 
     if (id) {
       const existing = await this.findIdempotentMatch(id, fields);
@@ -89,6 +110,7 @@ export class AnnotationsService {
         await this.authz.assertCanWrite(user, current.project_uri);
         if (input.projectUri !== current.project_uri) throw Problems.projectImmutable();
         if (expected !== current.revision) throw Problems.revisionMismatch(current.revision);
+        this.assertWithinLimits(input);
         await this.checkRefs(id, input, db);
 
         const row = await this.repository.replace(id, current.revision, input, { user, now: new Date() }, db);

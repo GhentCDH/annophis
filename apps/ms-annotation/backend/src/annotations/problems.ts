@@ -1,5 +1,7 @@
 import { ProblemException } from '../common';
 
+import type { LimitError } from './limits';
+
 /** One invalid ref in a 422 (design §5, check 3). */
 export type RefError = { pointer: string; code: 'ref-not-found' | 'ref-other-project' | 'ref-self'; message: string };
 
@@ -47,4 +49,6 @@ export const Problems = {
       detail: `Annotation ${id} is referenced by relations or chains; delete those first`,
       extensions: { referencedBy },
     }),
+  overLimit: (errors: LimitError[]) =>
+    new ProblemException({ status: 422, type: 'validation-failed', title: 'Validation failed', extensions: { errors } }),
 };

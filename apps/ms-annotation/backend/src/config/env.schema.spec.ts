@@ -15,7 +15,18 @@ describe('envSchema', () => {
       USER_URI_BASE: 'https://id.annophis.example/users/',
       SERVICE_CALLER_URI: 'urn:annophis:service:unknown',
       DEFAULT_USER_URI: 'urn:annophis:user:anonymous',
+      LIMIT_BATCH_ITEMS: 1000,
+      LIMIT_BODY_BYTES: 65536,
+      LIMIT_TARGETS: 100,
+      LIMIT_SELECTORS_PER_TARGET: 50,
+      LIMIT_SELECTOR_BYTES: 65536,
+      LIMIT_REFS: 1000,
+      MAX_REQUEST_BYTES: '10mb',
     });
+  });
+
+  it('rejects a limit of zero', () => {
+    expect(envSchema.safeParse({ DATABASE_URL: 'postgresql://u:p@h/db', INTERNAL_JWT_SECRET: 's', LIMIT_TARGETS: '0' }).success).toBe(false);
   });
 
   it('rejects a non-numeric port', () => {

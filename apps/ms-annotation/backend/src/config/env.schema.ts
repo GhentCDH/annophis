@@ -22,6 +22,16 @@ export const envSchema = z.object({
   SERVICE_CALLER_URI: AbsoluteUri.default('urn:annophis:service:unknown'),
   /** creatorId/modifiedBy when SERVICE_AUTH=off. */
   DEFAULT_USER_URI: AbsoluteUri.default('urn:annophis:user:anonymous'),
+  /** D34 limits (design §4 "Limits"); over a field limit → 422 with a pointer, over the item count → 413. */
+  LIMIT_BATCH_ITEMS: z.coerce.number().int().positive().default(1000),
+  LIMIT_BODY_BYTES: z.coerce.number().int().positive().default(65536),
+  LIMIT_TARGETS: z.coerce.number().int().positive().default(100),
+  LIMIT_SELECTORS_PER_TARGET: z.coerce.number().int().positive().default(50),
+  LIMIT_SELECTOR_BYTES: z.coerce.number().int().positive().default(65536),
+  /** Refs per annotation (not in D34: bounds chains). */
+  LIMIT_REFS: z.coerce.number().int().positive().default(1000),
+  /** HTTP request body limit (body-parser syntax, e.g. 10mb); larger requests get 413. */
+  MAX_REQUEST_BYTES: z.string().regex(/^\d+(b|kb|mb)?$/i, 'a size like 10mb').default('10mb'),
 }).refine((env) => env.SERVICE_AUTH === 'off' || !!env.INTERNAL_JWT_SECRET, {
   message: 'INTERNAL_JWT_SECRET is required when SERVICE_AUTH=on',
   path: ['INTERNAL_JWT_SECRET'],
