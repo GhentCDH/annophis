@@ -2,6 +2,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { Prisma } from '@ms-annotation/prisma';
+
 import { AnnotationRepository } from '../src/annotations/annotation.repository';
 
 import { type Client, clientFor } from './support/client';
@@ -118,6 +120,49 @@ describe('POST /annotations:batch', () => {
     const rs = await results([aSpanAnnotation(), aRelation(s1, s2), aSpanAnnotation()]);
     expect(statuses(rs)).toEqual(['created', 'failed', 'created']);
     expect(rs[1]?.problem?.errors).toEqual([expect.objectContaining({ pointer: '/refs/1/annotationId', code: 'ref-not-found' })]);
+  });
+
+  it('explains a concurrent delete like a single create would: refs to earlier items in the batch stay valid', async () => {
+    const s2 = (await http().post('/annotations').send(aSpanAnnotation()).expect(201)).body.id;
+    await http().delete(`/annotations/${s2}`).set('If-Match', '"1"').expect(204);
+    // the ref check ran before the delete committed (it sees A, created earlier in this batch, and s2):
+    vi.spyOn(app.get(AnnotationRepository), 'findRefTargets').mockResolvedValueOnce([
+      { id: uuid(50), project_uri: PROJECT },
+      { id: s2, project_uri: PROJECT },
+    ]);
+    const rs = await results([aSpanAnnotation({ id: uuid(50) }), aRelation(uuid(50), s2)]);
+    expect(statuses(rs)).toEqual(['created', 'failed']);
+    expect(rs[1]?.problem?.errors).toEqual([expect.objectContaining({ pointer: '/refs/1/annotationId', code: 'ref-not-found' })]);
+  });
+
+  it('answers a deadlock with a retryable 409 for the whole batch, storing nothing', async () => {
+    vi.spyOn(app.get(AnnotationRepository), 'insert').mockImplementationOnce(() => {
+      throw new Prisma.PrismaClientKnownRequestError('Transaction failed due to a write conflict or a deadlock', {
+        code: 'P2034',
+        clientVersion: 'test',
+      });
+    });
+    const items = [aSpanAnnotation({ id: uuid(61) }), aSpanAnnotation({ id: uuid(60) })];
+    const res = await batch(items).expect(409);
+    expect(res.body).toMatchObject({ type: 'urn:annophis:problem:write-conflict', status: 409 });
+    await http().get(`/annotations/${uuid(61)}`).expect(404); // the whole batch was rolled back
+    // sending it again is safe (D32)
+    expect(statuses(await results(items))).toEqual(['created', 'created']);
+  });
+
+  it('survives two overlapping batches sent at once in opposite order', async () => {
+    const items = Array.from({ length: 300 }, (_, i) => aSpanAnnotation({ id: uuid(1000 + i), body: { n: i } }));
+    const responses = await Promise.all([batch(items), batch([...items].reverse())]);
+    // each is either done (200) or lost a deadlock and was rolled back (409 write-conflict); never a 500
+    for (const res of responses) {
+      expect([200, 409]).toContain(res.status);
+      if (res.status === 409) expect(res.body.type).toBe('urn:annophis:problem:write-conflict');
+      else expect((res.body.results as Result[]).every((r) => r.status === 'created' || r.status === 'exists')).toBe(true);
+    }
+    expect(responses.some((res) => res.status === 200)).toBe(true);
+    // a retry of the batch finds everything stored, once
+    const retry = await results(items);
+    expect(retry.every((r) => r.status === 'exists')).toBe(true);
   });
 
   it('accepts 1000 items and refuses 1001 with 413', async () => {

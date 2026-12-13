@@ -58,4 +58,11 @@ export const Problems = {
       title: 'Too many items',
       detail: `A batch takes at most ${max} items; this one has ${count}`,
     }),
+  writeConflict: () =>
+    new ProblemException({
+      status: 409,
+      type: 'write-conflict',
+      title: 'Concurrent write conflict',
+      detail: 'Another request wrote the same annotations at the same time; nothing of this request was stored, send it again',
+    }),
 };

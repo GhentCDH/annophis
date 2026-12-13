@@ -102,8 +102,12 @@ export class AnnotationsService {
       await this.repository.releaseSavepoint(db, ITEM_SAVEPOINT);
       return { index, status: created ? 'created' : 'exists', id: annotation.id, revision: annotation.revision };
     } catch (error) {
+      // A deadlock with another writer: this batch's earlier rows keep their locks, so carrying on would deadlock
+      // again. Abort the whole batch (409 write-conflict, nothing stored); a retry is safe thanks to client ids.
+      if (isWriteConflict(error)) throw Problems.writeConflict();
       await this.repository.rollbackToSavepoint(db, ITEM_SAVEPOINT);
-      const explained = await this.explainWriteError(error, parsed.data);
+      // Explain inside the batch transaction: it is usable again after the rollback, and it sees earlier items.
+      const explained = await this.explainWriteError(error, parsed.data, db);
       if (explained && !(explained instanceof ProblemException)) {
         return { index, status: 'exists', id: explained.annotation.id, revision: explained.annotation.revision };
       }
@@ -141,22 +145,27 @@ export class AnnotationsService {
    * annotation-exists / annotation-id-deleted); a foreign-key violation → a referenced annotation was deleted
    * (ref-not-found). Null for anything else.
    */
-  private async explainWriteError(error: unknown, input: CreateAnnotationInput): Promise<ProblemException | CreateOutcome | null> {
+  private async explainWriteError(
+    error: unknown,
+    input: CreateAnnotationInput,
+    db?: Db,
+  ): Promise<ProblemException | CreateOutcome | null> {
+    // A deadlock or write conflict with a concurrent writer: nothing of this create was kept; retrying is safe (D32).
+    if (isWriteConflict(error)) return Problems.writeConflict();
     const { id, ...fields } = input;
     if (id && isUniqueViolation(error)) {
       try {
-        const existing = await this.findIdempotentMatch(id, fields);
+        const existing = await this.findIdempotentMatch(id, fields, db);
         if (existing) return { annotation: existing, created: false };
       } catch (problem) {
         if (problem instanceof ProblemException) return problem;
         throw problem;
       }
       // The row we collided with was deleted in the meantime.
-      if (await this.repository.isTombstoned(id)) return Problems.idDeleted(id);
+      if (await this.repository.isTombstoned(id, db)) return Problems.idDeleted(id);
     }
-    return this.refsGoneProblem(error, fields);
+    return this.refsGoneProblem(error, fields, db);
   }
-
 
   /**
    * D32: an id that exists with the same content is a successful retry; with different
@@ -230,10 +239,10 @@ export class AnnotationsService {
    * A foreign-key violation while writing refs means a referenced annotation was deleted after checkRefs:
    * report it like checkRefs would (422 ref-not-found) instead of a 500. Null when `error` is something else.
    */
-  private async refsGoneProblem(error: unknown, input: AnnotationInput) {
+  private async refsGoneProblem(error: unknown, input: AnnotationInput, db?: Db) {
     if (!isForeignKeyViolation(error) || input.refs.length === 0) return null;
     const ids = [...new Set(input.refs.map((ref) => ref.annotationId))];
-    const existing = new Set((await this.repository.findRefTargets(ids)).map((row) => row.id));
+    const existing = new Set((await this.repository.findRefTargets(ids, db)).map((row) => row.id));
     const errors = input.refs.flatMap((ref, index): RefError[] =>
       existing.has(ref.annotationId)
         ? []
@@ -316,3 +325,7 @@ const isUniqueViolation = (error: unknown): boolean =>
 
 const isForeignKeyViolation = (error: unknown): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003';
+
+/** Prisma's P2034: a deadlock (40P01) or serialization failure (40001) with a concurrent writer. */
+const isWriteConflict = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034';
