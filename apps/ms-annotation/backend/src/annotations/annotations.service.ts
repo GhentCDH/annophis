@@ -10,6 +10,7 @@ import type { Annotation, AnnotationInput, AnnotationPage, CreateAnnotationInput
 import { Prisma } from '@ms-annotation/prisma';
 
 import { AUTHORIZATION_HOOK, type AuthorizationHook } from '../auth/authorization-hook';
+import { ProblemException } from '../common';
 import type { Env } from '../config/env.schema';
 
 import { buildAnnotationWhere } from './annotation-query';
@@ -22,6 +23,9 @@ import { parseIfMatch } from './etag';
 import { checkLimits, type Limits, limitsFrom } from './limits';
 import { Problems } from './problems';
 import type { RefError } from './problems';
+
+/** The result of a create: the stored annotation, and whether this request created it (false: D32 retry). */
+export type CreateOutcome = { annotation: Annotation; created: boolean };
 
 @Injectable()
 export class AnnotationsService {
@@ -47,45 +51,69 @@ export class AnnotationsService {
     if (errors.length > 0) throw Problems.overLimit(errors);
   }
 
-  async create(input: CreateAnnotationInput, user: string): Promise<{ annotation: Annotation; created: boolean }> {
+  async create(input: CreateAnnotationInput, user: string): Promise<CreateOutcome> {
+    try {
+      return await this.repository.transaction((db) => this.createIn(db, input, user));
+    } catch (error) {
+      const explained = await this.explainWriteError(error, input);
+      if (explained instanceof ProblemException) throw explained;
+      if (explained) return explained;
+      throw error;
+    }
+  }
+
+  /**
+   * One create inside the caller's transaction (the single endpoint's, or a batch item's savepoint):
+   * authorization, limits, the D32 match, ref checks, insert and the tombstone re-check. Throws problems.
+   */
+  private async createIn(db: Db, input: CreateAnnotationInput, user: string): Promise<CreateOutcome> {
     await this.authz.assertCanWrite(user, input.projectUri);
     const { id, ...fields } = input;
     this.assertWithinLimits(fields);
 
     if (id) {
-      const existing = await this.findIdempotentMatch(id, fields);
+      const existing = await this.findIdempotentMatch(id, fields, db);
       if (existing) return { annotation: existing, created: false };
     }
 
-    try {
-      const row = await this.repository.transaction(async (db) => {
-        await this.checkRefs(id, fields, db);
-        const inserted = await this.repository.insert(id, fields, { user, now: new Date() }, db);
-        // A delete of this id that committed after the pre-check: its tombstone is visible now (READ COMMITTED),
-        // and throwing rolls the insert back, so a deleted id is never reused (D32).
-        if (id && (await this.repository.isTombstoned(id, db))) throw Problems.idDeleted(id);
-        return inserted;
-      });
-      return { annotation: toAnnotation(row), created: true };
-    } catch (error) {
-      // A concurrent create with the same id won the race: compare with what it stored.
-      if (id && isUniqueViolation(error)) {
+    await this.checkRefs(id, fields, db);
+    const inserted = await this.repository.insert(id, fields, { user, now: new Date() }, db);
+    // A delete of this id that committed after the pre-check: its tombstone is visible now (READ COMMITTED),
+    // and throwing rolls the insert back, so a deleted id is never reused (D32).
+    if (id && (await this.repository.isTombstoned(id, db))) throw Problems.idDeleted(id);
+    return { annotation: toAnnotation(inserted), created: true };
+  }
+
+  /**
+   * What a database error from createIn means for the client, after the transaction (or savepoint) is gone:
+   * a unique violation on a client id → a concurrent create won, so the D32 match decides (an outcome, or
+   * annotation-exists / annotation-id-deleted); a foreign-key violation → a referenced annotation was deleted
+   * (ref-not-found). Null for anything else.
+   */
+  private async explainWriteError(error: unknown, input: CreateAnnotationInput): Promise<ProblemException | CreateOutcome | null> {
+    const { id, ...fields } = input;
+    if (id && isUniqueViolation(error)) {
+      try {
         const existing = await this.findIdempotentMatch(id, fields);
         if (existing) return { annotation: existing, created: false };
-        // The row we collided with was deleted in the meantime.
-        if (await this.repository.isTombstoned(id)) throw Problems.idDeleted(id);
+      } catch (problem) {
+        if (problem instanceof ProblemException) return problem;
+        throw problem;
       }
-      throw (await this.refsGoneProblem(error, fields)) ?? error;
+      // The row we collided with was deleted in the meantime.
+      if (await this.repository.isTombstoned(id)) return Problems.idDeleted(id);
     }
+    return this.refsGoneProblem(error, fields);
   }
+
 
   /**
    * D32: an id that exists with the same content is a successful retry; with different
    * content it's a conflict. Returns null when the id is free.
    */
-  private async findIdempotentMatch(id: string, fields: AnnotationInput): Promise<Annotation | null> {
-    if (await this.repository.isTombstoned(id)) throw Problems.idDeleted(id);
-    const row = await this.repository.findById(id);
+  private async findIdempotentMatch(id: string, fields: AnnotationInput, db?: Db): Promise<Annotation | null> {
+    if (await this.repository.isTombstoned(id, db)) throw Problems.idDeleted(id);
+    const row = await this.repository.findById(id, db);
     if (!row) return null;
     const existing = toAnnotation(row);
     if (!isDeepStrictEqual(clientFields(existing), clientFields(fields))) {
