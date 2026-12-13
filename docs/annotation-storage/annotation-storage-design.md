@@ -647,6 +647,7 @@ for instant feedback. Storage's check stays the authoritative one.
 | `404` | the annotation doesn't exist |
 | `410` | the annotation existed and was deleted (its id is in `annotation_tombstone`) |
 | `409` | deleting an annotation that relations or chains still reference (D29), changing `projectUri`, or creating a client-supplied `id` that already exists with different content (problem type `annotation-exists`) |
+| `409` `write-conflict` | a deadlock or write conflict with a concurrent request (e.g. two batches with overlapping client ids): nothing of the request was stored; send it again (safe with client-supplied ids) |
 | `412` | the `If-Match` revision is stale |
 | `413` | the request is larger than the configured limit, or a batch has more items than allowed (`too-many-items`) |
 | `422` | validation failed (`validation-failed`): `errors: [{pointer: "/body/entityType", code?, message}]`, including invalid refs (`ref-not-found`, `ref-other-project`, `ref-self`) and size limits (`too-large`, `too-many`) |
@@ -656,7 +657,8 @@ for instant feedback. Storage's check stays the authoritative one.
 - **Batch writes** return `200` with one result per item: `{index, status: created | exists | failed,
   id?, revision?, problem?}`, where `problem` is the document the single endpoint would return for that
   item (pointers relative to the item). Valid items commit in one transaction; each item runs in a
-  savepoint, so a failing item never takes the others down.
+  savepoint, so a failing item never takes the others down. A deadlock with another request aborts the
+  whole batch with `409 write-conflict` (nothing stored); sending it again is safe.
 - **Relay** failures are retried with backoff and never affect writes. Alerts fire on the
   number of unpublished outbox rows and on the age of the oldest one.
 

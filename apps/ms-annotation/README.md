@@ -44,6 +44,8 @@ and request validation behave as in production.
   `{ "results": [{ index, status: "created" | "exists" | "failed", id?, revision?, problem? }] }`. Valid items
   are committed together; a failed item carries the same problem document `POST /annotations` would return.
   Send client-supplied `id`s, so a crashed job can re-send the same batch: done items come back as `exists`.
+  A `409 write-conflict` (a deadlock with another request writing the same ids) means nothing was stored: send
+  the batch again.
 - Items may reference annotations created earlier in the same batch (spans first, then their relations).
 - Limits (env, D34 defaults): `LIMIT_BATCH_ITEMS=1000`, `LIMIT_BODY_BYTES=65536`, `LIMIT_TARGETS=100`,
   `LIMIT_SELECTORS_PER_TARGET=50`, `LIMIT_SELECTOR_BYTES=65536`, `LIMIT_REFS=1000`, `MAX_REQUEST_BYTES=10mb`.
