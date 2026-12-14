@@ -1,11 +1,7 @@
 node_modules
 dist
-# Generated code. The types package.json is ours and stable — committed so
-# pnpm resolves the workspace without stubs; the Prisma client is not a
-# workspace package (Prisma rewrites its package.json on every generate).
-generated/gateway/*/client/
-generated/gateway/*/types/*
-!generated/gateway/*/types/package.json
+# Generated Prisma clients (pnpm nx run-many -t prisma-generate)
+generated/
 .env
 .env.local
 *.tsbuildinfo
@@ -14,25 +10,6 @@ var/
 .idea/
 vitest.config.*.timestamp*
 .vitest
-generated/ml-adapter/*/client/
-generated/ml-adapter/*/types/*
-!generated/ml-adapter/*/types/package.json
-generated/ms-projects/*/client/
-generated/ms-projects/*/types/*
-!generated/ms-projects/*/types/package.json
-generated/ms-corpora/*/client/
-generated/ms-corpora/*/types/*
-!generated/ms-corpora/*/types/package.json
-generated/ms-annotation/
-generated/ms-metadata/*/client/
-generated/ms-metadata/*/types/*
-!generated/ms-metadata/*/types/package.json
-generated/text-service-1/*/client/
-generated/text-service-1/*/types/*
-!generated/text-service-1/*/types/package.json
-generated/text-service-2/*/client/
-generated/text-service-2/*/types/*
-!generated/text-service-2/*/types/package.json
 playwright-report/
 test-results/
 .auth/

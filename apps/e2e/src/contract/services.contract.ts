@@ -13,24 +13,19 @@ for (const { name, url } of services) {
     test('GET /health matches HealthResponse', async ({ request }) => {
       const res = await request.get(`${url}/health`);
       expect(res.status()).toBe(200);
-      const body = HealthResponse.parse(await res.json());
-      expect(body).toMatchObject({ service: name });
-      expect(body.bus).toBeUndefined();
+      expect(HealthResponse.parse(await res.json())).toMatchObject({ service: name, bus: true });
     });
 
-    // /hello comes from the platform service kit; ms-annotation isn't built on it and has no /hello.
-    if (name !== 'ms-annotation') {
-      test('GET /hello (API key) matches HelloResponse', async ({ request }) => {
-        const res = await request.get(`${url}/hello`, { headers: { 'X-Api-Key': 'dev-key-gateway' } });
-        expect(res.status()).toBe(200);
-        expect(HelloResponse.parse(await res.json())).toMatchObject({ service: name, caller: { type: 'service' } });
-      });
-    }
+    test('GET /hello matches HelloResponse', async ({ request }) => {
+      const res = await request.get(`${url}/hello`);
+      expect(res.status()).toBe(200);
+      expect(HelloResponse.parse(await res.json())).toMatchObject({ service: name });
+    });
   });
 }
 
 test('gateway GET /health/services matches ServicesHealthResponse', async ({ request }) => {
-  const res = await request.get('/api/health/services');
+  const res = await request.get('/health/services');
   expect(res.status()).toBe(200);
   const body = ServicesHealthResponse.parse(await res.json());
   expect(body.services.map((s) => s.service).sort()).toEqual(services.map((s) => s.name).sort());

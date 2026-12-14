@@ -52,16 +52,14 @@ export const outboxRowsFor = (service: string, model: string, operation: string,
 const OUTBOX_STORE = Symbol.for('annophis.outboxStore');
 type Registry = typeof globalThis & { [OUTBOX_STORE]?: { service: string; client: AnyClient } };
 /**
- * The OutboxRelay (Nest) finds the service's Prisma client here: crouton builds the client in the data source,
- * outside Nest DI, and in production the data source is bundled separately from main.js — hence globalThis.
+ * The OutboxRelay (in service-kit) finds the service's Prisma client here, so service-kit does not need to know
+ * each service's generated client type.
  */
 export const getOutboxStore = () => (globalThis as Registry)[OUTBOX_STORE];
 
 /**
  * `withEntityEvents(new PrismaClient({ adapter }), 'ms-projects')`: every write runs in a transaction together with
- * its outbox row(s), so an event is stored if and only if the change is committed. The OutboxRelay publishes them.
- * Crouton's admin CRUD goes through the same client, so admin writes produce events too.
- *
+ * its outbox row(s), so an event is stored if and only if the change is committed. The OutboxRelay publishes them. *
  * Caveat: a write inside a caller's own interactive transaction (`$transaction(async tx => …)`) opens a separate
  * transaction for itself, so it is not atomic with the caller's other statements.
  */

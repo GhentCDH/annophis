@@ -1,0 +1,40 @@
+{
+  "name": "ml-adapter-backend",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/ml-adapter/backend/src",
+  "tags": ["scope:backend", "type:app"],
+  "targets": {
+    "prisma-generate": {
+      "command": "prisma generate --config prisma/default/prisma.config.ts",
+      "inputs": ["{workspaceRoot}/apps/ml-adapter/prisma/**/*"],
+      "outputs": ["{workspaceRoot}/generated/ml-adapter/default/client"],
+      "cache": true,
+      "options": {
+        "cwd": "apps/ml-adapter",
+        "env": { "DATABASE_URL": "postgresql://generate:generate@localhost:5432/generate" }
+      }
+    },
+    "typecheck": {
+      "dependsOn": ["prisma-generate"]
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["prisma-generate"],
+      "outputs": ["{workspaceRoot}/dist/apps/ml-adapter/backend"],
+      "options": {
+        "commands": ["tsup"],
+        "cwd": "apps/ml-adapter/backend"
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["prisma-generate"],
+      "options": {
+        "command": "nodemon",
+        "cwd": "apps/ml-adapter/backend",
+        "envFile": "apps/ml-adapter/.env"
+      }
+    }
+  }
+}

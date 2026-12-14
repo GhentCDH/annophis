@@ -11,17 +11,15 @@ permissions:
 
 jobs:
   ci:
-    # Reusable workflow maintained in the crouton repo (pnpm + Nx):
-    # https://github.com/GhentCDH/crouton/blob/main/.github/workflows/shared-ci.yml
-    # More shared workflows (docs, GitHub release, labeler) live next to it.
-    uses: GhentCDH/crouton/.github/workflows/shared-ci.yml@main
-    with:
-      targets: '["lint", "typecheck", "test", "build"]'
-      # The generated types package.json is committed and the Prisma client is
-      # not a workspace package, so the lockfile installs frozen. Then generate
-      # from the committed Prisma schema (no database needed).
-      install-command: |
-        pnpm install --frozen-lockfile
-        for p in apps/*/crouton.json; do
-          DATABASE_URL=postgresql://ci:ci@localhost:5432/ci pnpm crouton update resources --yes --skip-pull --project "$(dirname "$p")"
-        done
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+
+      - run: pnpm install --frozen-lockfile
+      # build and typecheck depend on prisma-generate, which needs no database
+      - run: pnpm nx run-many -t lint typecheck test build

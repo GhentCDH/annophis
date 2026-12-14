@@ -23,22 +23,15 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
 
       # Infra in Docker; apps on the runner (one Nx process, much lighter than 15 dev containers).
-      - name: Start Postgres and Keycloak
-        run: |
-          echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
-          docker compose up -d --wait postgres keycloak || { docker compose logs postgres keycloak | tail -200; exit 1; }
+      - name: Start Postgres and NATS
+        run: docker compose up -d --wait postgres nats || { docker compose logs postgres nats | tail -200; exit 1; }
 
-      - name: Install and generate
+      - name: Install and migrate
         run: |
           pnpm install --frozen-lockfile
-          for p in apps/*/crouton.json; do
-            d=$(dirname "$p")
-            # generate needs some DATABASE_URL to load prisma.config.ts (no connection is made)
-            DATABASE_URL=postgresql://ci:ci@localhost:5432/ci pnpm crouton update resources --yes --skip-pull --project "$d"
-            (cd "$d" && set -a && . ./.env.example && set +a && pnpm exec prisma migrate deploy --config prisma/default/prisma.config.ts)
+          for p in apps/*/prisma; do
+            (cd "$(dirname "$p")" && set -a && . ./.env.example && set +a && pnpm exec prisma migrate deploy --config prisma/default/prisma.config.ts)
           done
-          # ms-annotation is not a crouton app: its SQL migrations live in apps/ms-annotation/prisma
-          (cd apps/ms-annotation && set -a && . ./.env.example && set +a && pnpm exec prisma migrate deploy --config prisma/prisma.config.ts)
           pnpm exec playwright install --with-deps chromium
 
       - name: Start all services
@@ -46,13 +39,13 @@ jobs:
           # nx serve targets read apps/<svc>/.env
           for d in apps/*/; do [ -f "$d.env.example" ] && cp "$d.env.example" "$d.env"; done
           nohup pnpm dev > dev.log 2>&1 &
-          for url in http://localhost:6200 http://localhost:{6100,6101,6102,6103,6104,6110,6111,6120}/health; do
+          for url in http://localhost:{6100,6101,6103,6110,6111,6120}/health; do
             for i in $(seq 1 90); do curl -sf -o /dev/null "$url" && break; sleep 2; done
             curl -sf -o /dev/null "$url" || { echo "::error::$url not up"; tail -100 dev.log; exit 1; }
           done
 
-      - name: Annotation storage integration (Testcontainers)
-        run: pnpm nx run ms-annotation-backend:integration
+      - name: Event bus integration (real NATS)
+        run: pnpm nx run events:integration
 
       - name: Provider contract tests
         run: pnpm nx run e2e:contract
@@ -62,24 +55,11 @@ jobs:
         run: pnpm nx e2e e2e
         env: { CI: 'true' }
 
-      # NATS only starts now: the run above proves the stack works without it.
-      - name: Event bus integration (real NATS)
-        if: ${{ !cancelled() }}
-        run: |
-          docker compose up -d --wait nats || { docker compose logs nats | tail -200; exit 1; }
-          pnpm nx run events:integration
-
       - name: Diagnose
         if: failure()
         run: |
-          echo "--- login chain"
-          curl -s -i http://localhost:6200/api/_app/auth | head -20 || true
-          curl -s -i http://localhost:6200/api/_app/auth/keycloak/login | head -12 || true
-          curl -s -o /dev/null -w "keycloak discovery: %{http_code}\n" http://keycloak.localhost:6480/realms/annophis/.well-known/openid-configuration || true
           echo "--- dev.log (tail)"
           tail -150 dev.log | sed 's/\x1b\[[0-9;]*m//g'
-          echo "--- nats logs (tail)"
-          docker compose logs nats | tail -100 || true
 
       - name: Upload report
         if: failure()

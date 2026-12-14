@@ -1,50 +1,34 @@
 ---
 name: annophis-add-service
-description: Add a new Annophis service (crouton project) under apps/. Use when asked to create a microservice, ms, adapter or text service.
+description: Add a new Annophis service under apps/. Use when asked to create a microservice, ms, adapter or text service.
 ---
 
 # Add a service
 
-`<svc>` is kebab-case (e.g. `ms-projects`). `<svc_u>` is the same name with `_` instead of `-` (Postgres user and schema). Take a backend port from the Annophis range in `AGENTS.md` (61xx). Services have no frontend: their admin is served by the gateway's single admin UI. Never use ports outside the ranges.
+`<svc>` is kebab-case (e.g. `ms-projects`). `<svc_u>` is the same name with `_` instead of `-` (Postgres user and schema). Take a backend port from the Annophis range in `AGENTS.md` (61xx). Never use ports outside the ranges.
 
-1. Scaffold with the layout flags. Never move folders by hand afterwards.
+Every service has the same shape, so copy an existing one with no models of its own (e.g. `apps/ml-adapter`).
+
+1. Copy the files:
    ```sh
-   pnpm exec crouton create project <svc> \
-     --apps-dir apps/<svc> --backend-dir crouton-backend \
-     --generated-dir generated/<svc> \
-     --no-frontend --backend-port <bport> \
-     --db-url "postgresql://<svc_u>:dev@localhost:6432/annophis?schema=<svc_u>" -y
+   mkdir -p apps/<svc>
+   cp -r apps/ml-adapter/{backend,prisma,.env.example,Dockerfile.dev,Dockerfile.prod} apps/<svc>/
+   cp compose.app.ml-adapter.yml compose.app.<svc>.yml
+   rm -rf apps/<svc>/prisma/default/migrations/*/  # keep migration_lock.toml
    ```
-   - Delete `FRONTEND_PORT` from its `.env` and `.env.example`: crouton writes it even with `--no-frontend` (GhentCDH/crouton#691).
-   - In zsh, pass flags held in a variable as an array, otherwise they are not split.
-2. **Revert the root agent files.** Crouton re-stamps them with the last project's paths (GhentCDH/crouton#690):
+2. Replace `ml-adapter` with `<svc>`, `ml_adapter` with `<svc_u>` and the port `6120` with yours in every copied file: `backend/package.json`, `backend/project.json`, `backend/tsup.config.ts`, `backend/nodemon.json`, `backend/src/app/prisma.ts`, `backend/src/main.ts` (Swagger title), `prisma/default/schema.prisma` (client output), `.env.example`, both Dockerfiles and `compose.app.<svc>.yml`.
+3. Generate the first migration (the `outbox` table). With the dev DB running:
    ```sh
-   git checkout -- .claude/skills/crouton .cursor .crouton AGENTS.md
+   pnpm --filter @<svc>/backend prisma:migrate --name init
    ```
-3. Append to `apps/<svc>/.env` and `.env.example`:
-   ```
-   SERVICE_NAME=<svc>
-   SERVICE_AUTH=on
-   SERVICE_API_KEYS=dev-key-<svc>
-   INTERNAL_JWT_SECRET=dev-only-change-me
-   ```
-4. Backend tweaks, so it can import `@annophis/*` libs:
-   - `crouton-backend/tsconfig.json`: remove `rootDir`.
-   - `crouton-backend/tsup.config.ts`: `noExternal: [/@<svc>\/.*/, /@annophis\/.*/]`.
-   - `crouton-backend/nodemon.json`: add `"../../../libs"` to `watch`.
-5. Add `AnnophisServiceModule.forRoot()` after `ConfigModule` in `app.module.ts`, and copy the service env vars from another service's `.env.example` (no Keycloak/auth-provider vars: the gateway handles login).
-6. Tags:
-   - Backend `project.json`: `["scope:backend", "type:app"]`.
-   - `generated/<svc>/default/types/package.json`: `"nx": { "tags": ["scope:shared", "type:generated"] }`.
-7. Generate without a DB, then revert the agent files again (step 2):
-   ```sh
-   pnpm exec crouton update resources --project apps/<svc> --yes --skip-pull
-   ```
-8. Infra:
-   - Add `CREATE USER <svc_u> WITH PASSWORD 'dev' CREATEDB; CREATE SCHEMA <svc_u> AUTHORIZATION <svc_u>; GRANT CREATE ON DATABASE annophis TO <svc_u>;` to `docker/init-data/01-schemas.sql`. It runs on an empty volume only, so reset with `docker compose down && rm -rf var/pgdata`.
-   - Fix `DATABASE_URL` in `.env.example`: crouton writes its default there, not `--db-url` (crouton bug, not yet reported upstream).
-   - In `compose.app.<svc>.yml`, give the backend `DATABASE_URL=postgresql://<svc_u>:dev@postgres:5432/annophis?schema=<svc_u>` under `environment`, plus `depends_on` on `postgres` with `condition: service_healthy`. Copy the block from an existing service.
-9. Admin UI: set `baseUrl: '/<svc>'` and `security: { default: { guard: 'admin' }, guards: { admin: InternalAdminGuard } }` in `CroutonApiModule.forResourceDir` (`crouton-backend/src/app/app.module.ts`) and add `{ name, title, port }` to `apps/gateway/crouton-backend/src/services.ts` and the service to `apps/e2e/src/services.ts`. Then add the service to the Ports table in `AGENTS.md`. CI and `compose.yml` pick it up automatically: CI loops over `apps/*/crouton.json`, and crouton adds the compose include.
-10. Verify: `pnpm nx run-many -t lint typecheck build`, then `docker compose up`.
+   Offline: `prisma migrate diff --from-empty --to-schema prisma/default/schema.prisma --script` into `prisma/default/migrations/<timestamp>_init/migration.sql`.
+4. Register the service:
+   - `tsconfig.base.json`: `"@<svc>/generated-default-client": ["./generated/<svc>/default/client"]`.
+   - `compose.yml`: include `compose.app.<svc>.yml`.
+   - `docker/init-data/01-schemas.sql`: `CREATE USER <svc_u> WITH PASSWORD 'dev' CREATEDB; CREATE SCHEMA <svc_u> AUTHORIZATION <svc_u>; GRANT CREATE ON DATABASE annophis TO <svc_u>;`. It runs on an empty volume only, so reset with `docker compose down && rm -rf var/pgdata`.
+   - `apps/gateway/backend/src/services.ts`, `apps/e2e/src/services.ts`, and `ANNOPHIS_<SVC_U>_URL` in `compose.app.gateway.yml`.
+   - Production: `compose.prod.yml` (`<svc>-migrate` + `<svc>`), `compose.prod.smoke.yml`, `.env.prod.example`, the matrix in `.github/workflows/docker-build.yml`, the port list in `.github/workflows/e2e.yml`, and `deploy/nomad/annophis/*.vars.yaml`.
+   - The Ports table in `AGENTS.md`.
+5. Verify: `pnpm install`, `pnpm nx run-many -t lint typecheck build`, then `docker compose up`.
 
 Never edit `generated/<svc>/` by hand.

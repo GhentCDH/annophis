@@ -1,4 +1,4 @@
-# Production images: one per app (backend; the gateway also serves the admin UI behind Caddy).
+# Production images: one per app.
 # - tag v*: multi-arch build, push ghcr.io/<owner>/annophis-<app>:<version>, then a GitHub release.
 # - pull request: amd64 build without push, then a smoke test of compose.prod.yml with those images.
 name: Docker
@@ -10,7 +10,6 @@ on:
     paths:
       - 'apps/**'
       - 'libs/**'
-      - 'generated/**'
       - 'docker/**'
       - '**/Dockerfile*'
       - '.dockerignore'
@@ -39,9 +38,7 @@ jobs:
         service:
           - gateway
           - ms-projects
-          - ms-corpora
           - ms-annotation
-          - ms-metadata
           - text-service-1
           - text-service-2
           - ml-adapter
@@ -120,7 +117,7 @@ jobs:
       ANNOPHIS_IMAGE_PREFIX: ''
       ANNOPHIS_VERSION: ci
       ANNOPHIS_ENV_FILE: .env.prod.example
-      ANNOPHIS_PORT: '6200'
+      ANNOPHIS_PORT: '6100'
     steps:
       - uses: actions/checkout@v4
 
@@ -134,27 +131,17 @@ jobs:
         run: for f in /tmp/images/*.tar; do docker load -i "$f"; done
 
       - name: Start the production stack
-        run: |
-          echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
-          docker compose -p annophis-smoke -f compose.prod.yml -f compose.prod.smoke.yml --env-file .env.prod.example up -d --wait
+        run: docker compose -p annophis-smoke -f compose.prod.yml -f compose.prod.smoke.yml --env-file .env.prod.example up -d --wait
 
-      - name: Check health, UI, auth and login
-        run: |
-          set -e
-          check() { code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:6200$1"); echo "$1 → $code"; [ "$code" = "$2" ]; }
-          curl -sf http://localhost:6200/api/health/services | tee /tmp/health.json | jq -e '.status == "ok" and (.services | length) == 8'
-          check / 200
-          check /config.json 200
-          check /api/ms-projects/project 401          # InternalAdminGuard (no internal token)
-          check /api/ms-projects/hello 401            # ServiceAuthGuard
-          check /api/_app/auth/keycloak/login 302     # Keycloak server login
+      - name: Check health
+        run: curl -sf http://localhost:6100/health/services | tee /tmp/health.json | jq -e '.status == "ok" and (.services | length) == 6'
 
       - name: Diagnose
         if: failure()
         run: |
           docker compose -p annophis-smoke -f compose.prod.yml -f compose.prod.smoke.yml --env-file .env.prod.example ps
           echo "--- /health/services through the gateway (host port) ---"
-          curl -s http://localhost:6200/api/health/services || echo "(unreachable)"
+          curl -s http://localhost:6100/health/services || echo "(unreachable)"
           echo
           echo "--- /health/services inside the gateway container ---"
           docker exec annophis-smoke-gateway-1 wget -qO- http://localhost:3000/health/services || echo "(unreachable)"

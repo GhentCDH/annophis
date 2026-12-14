@@ -13,14 +13,14 @@ Every project has one `scope:*` and one `type:*` tag. ESLint (`@nx/enforce-modul
 
 | Kind | Tags | May import libs tagged | Banned packages | Examples |
 |---|---|---|---|---|
-| backend lib | `scope:backend`, `type:lib` | `scope:backend` + `scope:shared` | `vue`, `@vue/*`, `vue-router`, `@ghentcdh/crouton-vue` | events (NATS), service-auth, service-kit |
-| frontend lib | `scope:frontend`, `type:lib` | `scope:frontend` + `scope:shared` | `@nestjs/*`, `@prisma/*`, `@nats-io/*`, `@ghentcdh/crouton-api` | Vue components, composables |
+| backend lib | `scope:backend`, `type:lib` | `scope:backend` + `scope:shared` | `vue`, `@vue/*`, `vue-router` | events (NATS), service-kit |
+| frontend lib | `scope:frontend`, `type:lib` | `scope:frontend` + `scope:shared` | `@nestjs/*`, `@prisma/*`, `@nats-io/*` | Vue components, composables |
 | shared lib | `scope:shared`, `type:lib` | `scope:shared` only | everything banned above (no NestJS, no Vue, no Prisma, no NATS) | domain-types, contracts (Zod + types) |
 
 Hard rules:
 - **Backend never imports frontend, and frontend never imports backend.** Code both need goes in a shared lib.
 - **A shared lib stays framework-free:** plain TypeScript and Zod only.
-- **Libs never import apps or generated code.** `type:lib` may only depend on `type:lib`. Apps depend on libs, never the other way round.
+- **Libs never import apps or a generated Prisma client.** `type:lib` may only depend on `type:lib`. Apps depend on libs, never the other way round.
 - **Apps never import other apps.** Services talk via REST and events, not imports.
 
 ## 2. Generate

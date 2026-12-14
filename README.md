@@ -33,53 +33,42 @@ Annophis only uses ports 6100–6499 (see the Ports section in [AGENTS.md](AGENT
 
 | What | URL |
 |---|---|
-| Admin UI (all services) | http://localhost:6200 — log in as `admin`/`admin` (Keycloak) |
-| System status | http://localhost:6200/system-status (JSON: `/api/health/services`) |
-| API docs (Swagger) | http://localhost:6200/api/docs (gateway), http://localhost:6200/api/<svc>/docs (each service) |
-| Service backends | http://localhost:6100 (gateway), 6101–6104 (`ms-*`), 6110/6111 (text services), 6120 (ml-adapter) |
-| Keycloak | http://localhost:6480 (console `admin`/`admin`; realm `annophis`, users `admin`/`admin`, `viewer`/`viewer`) |
+| Stack health | http://localhost:6100/health/services |
+| API docs (Swagger) | http://localhost:61xx/docs (each backend) |
+| Service backends | http://localhost:6100 (gateway), 6101/6103 (`ms-*`), 6110/6111 (text services), 6120 (ml-adapter) |
+| Keycloak | http://localhost:6480 (console `admin`/`admin`; realm `annophis`). Not used by the apps yet. |
 | NATS monitoring | http://localhost:6482 |
 | Postgres | `localhost:6432`, database `annophis`, one schema + user per service (password `dev`) |
 
-To run infra in Docker and the apps on the host (much lighter than 15 dev containers):
+To run infra in Docker and the apps on the host (much lighter than one dev container per app):
 
 ```sh
-docker compose up -d postgres keycloak
+docker compose up -d postgres nats
 for d in apps/*/; do [ -f "$d.env" ] || cp "$d.env.example" "$d.env"; done   # first time
 pnpm dev
 ```
 
+`pnpm dev` (and every `build`, `typecheck` and `serve`) first runs `prisma generate` for each service; `pnpm prisma:generate` does only that. The clients go to `generated/<svc>/default/client` (git-ignored).
+
 The dev containers keep the pnpm store inside their `node_modules` volume, so a reinstall after a dependency change reuses it instead of copying everything again. Docker reads each `apps/<svc>/.env.example` (committed dev defaults), optionally overridden by `apps/<svc>/.env`.
 
-Postgres reads its init files only on an empty volume. To reset: `docker compose down && rm -rf var`. Keycloak keeps no data: it re-imports `docker/keycloak/annophis-realm.json` on every start, so export console changes (below) or they are lost.
+Postgres reads its init files only on an empty volume. To reset: `docker compose down && rm -rf var`.
 
-### Changing the Keycloak realm
-
-Edit the realm in the console, then export it back to `docker/keycloak/annophis-realm.json`:
-
-```sh
-docker compose stop keycloak
-docker compose run --rm --entrypoint /opt/keycloak/bin/kc.sh \
-  -v "$PWD/docker/keycloak:/opt/keycloak/data/import" keycloak \
-  export --dir /opt/keycloak/data/import --realm annophis --users realm_file
-docker compose start keycloak
-```
-
-**The admin UIs are internal tools.** They write to the databases directly. Only users with the Keycloak `admin` role get in, and they must never be exposed publicly.
+There is no authentication yet: never expose the services publicly.
 
 ### Production images
 
-One image per app (`apps/<app>/Dockerfile.prod`); the gateway image serves the UI and `/api`. `compose.prod.yml` runs the production stack (copy `.env.prod.example` → `.env.prod`), and `deploy/nomad/annophis/` is the Nomad job. Every image accepts the argument `migrate` to apply its database migrations. See [docs/release-to-prod.md](docs/release-to-prod.md).
+One image per app (`apps/<app>/Dockerfile.prod`). `compose.prod.yml` runs the production stack (copy `.env.prod.example` → `.env.prod`), and `deploy/nomad/annophis/` is the Nomad job. Every image accepts the argument `migrate` to apply its database migrations. See [docs/release-to-prod.md](docs/release-to-prod.md).
 
 ### CI
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | every PR, push to main | lint, typecheck, test, build (crouton shared CI) |
-| `e2e.yml` | every PR, push to main | infra in Docker + all services via `pnpm dev`, then provider contract tests and Playwright (`apps/e2e`) with NATS stopped, then `events:integration` against NATS; report uploaded on failure |
-| `docker-build.yml` | tag `v*`; PRs touching apps | tag: one multi-arch image per app to `ghcr.io/<owner>/annophis-<app>` plus a GitHub release. PR: build all images and smoke-test `compose.prod.yml` (health, UI, auth, login) |
+| `ci.yml` | every PR, push to main | lint, typecheck, test, build |
+| `e2e.yml` | every PR, push to main | infra in Docker + all services via `pnpm dev`, then event-bus integration tests, provider contract tests and Playwright API tests (`apps/e2e`); report uploaded on failure |
+| `docker-build.yml` | tag `v*`; PRs touching apps | tag: one multi-arch image per app to `ghcr.io/<owner>/annophis-<app>` plus a GitHub release. PR: build all images and smoke-test `compose.prod.yml` (stack health) |
 | `labeler.yml`, `pr-title.yml` | PRs | labels from branch/files/title; title must be a Conventional Commit |
 
-Architecture, with diagrams of the gateway, events and auth: [docs/](docs/README.md).
+Architecture, with diagrams of the services and events: [docs/](docs/README.md).
 
 The development guide for coding agents is [AGENTS.md](AGENTS.md).

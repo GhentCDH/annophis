@@ -1,7 +1,0 @@
-{
-  "$schema": "https://ghentcdh.github.io/crouton/schema/v1/crouton.schema.json",
-  "title": "Annophis",
-  "resourcesDir": "crouton-backend/src/app/resources",
-  "dataSourcesDir": "crouton-backend/src/app/data-sources",
-  "authProvidersDir": "crouton-backend/src/app/auth-providers"
-}

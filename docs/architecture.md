@@ -1,23 +1,16 @@
 # Architecture
 
-Annophis is a set of small services. Each **owns its data** (its own Postgres schema) and talks to the others only through **REST**, or optionally **events on the bus** (opt-in, see [events.md](events.md)). The **gateway** is the only entry point for browsers.
+Annophis is a set of small services. Each **owns its data** (its own Postgres schema) and talks to the others only through **REST** or **events on the bus**. There is no frontend and no authentication yet.
 
 ## Overview
 
 ```mermaid
 flowchart TB
-  user([Browser])
-
-  subgraph gw[Gateway]
-    ui["gateway UI<br/>crouton-frontend :6200"]
-    bff["gateway backend<br/>crouton-backend :6100"]
-  end
+  gw["gateway :6100<br/>/health/services"]
 
   subgraph svc[Services]
     projects["ms-projects :6101"]
-    corpora["ms-corpora :6102"]
     annotation["ms-annotation :6103"]
-    metadata["ms-metadata :6104"]
     text1["text-service-1 :6110"]
     text2["text-service-2 :6111"]
     ml["ml-adapter :6120"]
@@ -25,45 +18,39 @@ flowchart TB
 
   subgraph infra[Infra · Docker]
     pg[("Postgres :6432<br/>schema per service")]
-    nats{{"NATS JetStream :6422<br/>opt-in, unused"}}
-    kc["Keycloak :6480<br/>realm annophis"]
+    nats{{"NATS JetStream :6422<br/>stream ANNOPHIS"}}
   end
 
-  user --> ui
-  ui -- "/api" --> bff
-  user -. login .-> kc
-  bff -- "/#lt;svc#gt;/* proxy" --> svc
-  bff --> kc
+  gw -- "GET /health" --> svc
   svc --> pg
-  bff --> pg
+  gw --> pg
+  svc <-. events .-> nats
+  gw <-. events .-> nats
 ```
 
-- **Gateway UI** is the only frontend. It is the crouton admin for *all* services (see [admin-gateway.md](admin-gateway.md)).
-- **Gateway backend** logs users in with Keycloak, merges the service admins into one sidebar, and proxies `/<svc>/*` to the services.
-- **Services** are crouton/NestJS backends. Each has its own Postgres schema (`ms_projects`, …), and may use the NATS bus if it needs to (no service does yet, see [events.md](events.md)).
+- **Gateway** reports the health of the whole stack on `GET /health/services`.
+- **Services** are NestJS backends. Each has its own Postgres schema (`ms_projects`, …), publishes entity events and can subscribe to others (see [events.md](events.md)).
 - **ml-adapter** bridges to external ML models. The text services serve text collections.
 
 ## What every backend contains
 
 ```mermaid
 flowchart TB
-  subgraph backend["apps/#lt;svc#gt;/crouton-backend"]
-    crouton["CroutonApiModule<br/>resources → REST CRUD + admin schemas<br/>baseUrl '/#lt;svc#gt;'"]
-    kit["AnnophisServiceModule.forRoot()<br/>/health · /hello"]
-    ds["data source<br/>PrismaClient"]
-    auth["InternalAdminGuard<br/>via CroutonApiModule security<br/>admin role required"]
+  subgraph backend["apps/#lt;svc#gt;/backend"]
+    kit["AnnophisServiceModule.forRoot()<br/>EventBus · OutboxRelay · /health · /hello"]
+    prisma["src/app/prisma.ts<br/>withEntityEvents(PrismaClient, '#lt;svc#gt;')"]
   end
-  crouton --> ds
-  ds --> pg[("Postgres schema #lt;svc#gt;")]
+  prisma -->|"writes → outbox"| kit
+  prisma --> pg[("Postgres schema #lt;svc#gt;")]
+  kit --> nats{{NATS}}
 ```
 
-| Piece | Where | Purpose |
-|---|---|---|
-| crouton resources | `crouton-backend/src/app/resources/*/resource.json` | REST CRUD + the admin UI definition, generated from Prisma |
-| admin guard | `app.module.ts` → `CroutonApiModule` `security` option | `InternalAdminGuard` verifies the gateway's `X-Internal-Token` and requires `admin` |
-| data source | `crouton-backend/src/app/data-sources/default/index.ts` | the Prisma client |
-| service kit | `@annophis/service-kit` | `/health`, `/hello` (no bus) |
-| contracts | `@annophis/contracts` | Zod schemas for DTOs and events: the single source of truth |
+| Piece         | Where                           | Purpose                                                       |
+| ------------- | ------------------------------- | ------------------------------------------------------------- |
+| Prisma client | `backend/src/app/prisma.ts`     | the client, wrapped with `withEntityEvents`; Nest token `PRISMA` |
+| Prisma schema | `prisma/default/schema.prisma`  | models and migrations; the client goes to `generated/<svc>/`  |
+| service kit   | `@annophis/service-kit`         | event bus, outbox relay, `/health`, `/hello`                  |
+| contracts     | `@annophis/contracts`           | Zod schemas for DTOs and events: the single source of truth   |
 
 ## Repository layout
 
@@ -73,22 +60,21 @@ flowchart LR
   root --> libs["libs/"]
   root --> gen["generated/"]
   root --> docker["docker/"]
-  apps --> gwapp["gateway/<br/>crouton-backend + crouton-frontend"]
-  apps --> svcapp["#lt;svc#gt;/<br/>crouton-backend, prisma/, .env.example"]
+  apps --> svcapp["#lt;svc#gt;/<br/>backend/, prisma/, .env.example"]
   apps --> e2e["e2e/<br/>Playwright"]
   libs --> shared["domain-types · contracts<br/>(scope:shared)"]
-  libs --> back["events · service-auth · service-kit · testing<br/>(scope:backend)"]
-  gen --> gensvc["#lt;svc#gt;/default/{client,types}<br/>never edit"]
-  docker --> init["init-data/ (Postgres) · keycloak/ (realm)"]
+  libs --> back["events · service-kit · testing<br/>(scope:backend)"]
+  gen --> gensvc["#lt;svc#gt;/default/client<br/>Prisma client, git-ignored"]
+  docker --> init["init-data/ (Postgres) · keycloak/ (realm, unused for now)"]
 ```
 
 Module boundaries are enforced by lint: backend never imports frontend code, shared libs stay framework-free, and apps never import other apps. See the table in [AGENTS.md](../AGENTS.md#module-boundaries-enforced-by-lint).
 
 ## Running it
 
-| Mode | Command | When |
-|---|---|---|
-| Infra in Docker, apps on the host | `docker compose up -d postgres keycloak` + `pnpm dev` (add `nats` only if you work on the bus) | day-to-day development, and what CI's e2e does |
-| Everything in Docker | `docker compose up` | a quick demo; heavy (one dev container per app) |
+| Mode                              | Command                                           | When                                            |
+| --------------------------------- | ------------------------------------------------- | ----------------------------------------------- |
+| Infra in Docker, apps on the host | `docker compose up -d postgres nats` + `pnpm dev` | day-to-day development, and what CI's e2e does  |
+| Everything in Docker              | `docker compose up`                               | a quick demo; heavy (one dev container per app) |
 
-Ports live in fixed ranges so Annophis runs next to other stacks: backends 61xx, UI 62xx, infra 64xx.
+Ports live in fixed ranges so Annophis runs next to other stacks: backends 61xx, future UIs 62xx, infra 64xx.

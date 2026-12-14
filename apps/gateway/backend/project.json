@@ -1,0 +1,40 @@
+{
+  "name": "gateway-backend",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/gateway/backend/src",
+  "tags": ["scope:backend", "type:app"],
+  "targets": {
+    "prisma-generate": {
+      "command": "prisma generate --config prisma/default/prisma.config.ts",
+      "inputs": ["{workspaceRoot}/apps/gateway/prisma/**/*"],
+      "outputs": ["{workspaceRoot}/generated/gateway/default/client"],
+      "cache": true,
+      "options": {
+        "cwd": "apps/gateway",
+        "env": { "DATABASE_URL": "postgresql://generate:generate@localhost:5432/generate" }
+      }
+    },
+    "typecheck": {
+      "dependsOn": ["prisma-generate"]
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["prisma-generate"],
+      "outputs": ["{workspaceRoot}/dist/apps/gateway/backend"],
+      "options": {
+        "commands": ["tsup"],
+        "cwd": "apps/gateway/backend"
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["prisma-generate"],
+      "options": {
+        "command": "nodemon",
+        "cwd": "apps/gateway/backend",
+        "envFile": "apps/gateway/.env"
+      }
+    }
+  }
+}

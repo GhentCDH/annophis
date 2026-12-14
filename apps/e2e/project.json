@@ -3,17 +3,11 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
   "sourceRoot": "apps/e2e/src",
-  "tags": [
-    "scope:e2e",
-    "type:e2e"
-  ],
-  "implicitDependencies": [
-    "gateway-backend",
-    "gateway-frontend"
-  ],
+  "tags": ["scope:e2e", "type:e2e"],
+  "implicitDependencies": ["gateway-backend"],
   "targets": {
     "e2e": {
-      "command": "playwright test --project=setup --project=chromium",
+      "command": "playwright test --project=api",
       "options": {
         "cwd": "{projectRoot}"
       }

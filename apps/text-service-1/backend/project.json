@@ -1,0 +1,40 @@
+{
+  "name": "text-service-1-backend",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/text-service-1/backend/src",
+  "tags": ["scope:backend", "type:app"],
+  "targets": {
+    "prisma-generate": {
+      "command": "prisma generate --config prisma/default/prisma.config.ts",
+      "inputs": ["{workspaceRoot}/apps/text-service-1/prisma/**/*"],
+      "outputs": ["{workspaceRoot}/generated/text-service-1/default/client"],
+      "cache": true,
+      "options": {
+        "cwd": "apps/text-service-1",
+        "env": { "DATABASE_URL": "postgresql://generate:generate@localhost:5432/generate" }
+      }
+    },
+    "typecheck": {
+      "dependsOn": ["prisma-generate"]
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["prisma-generate"],
+      "outputs": ["{workspaceRoot}/dist/apps/text-service-1/backend"],
+      "options": {
+        "commands": ["tsup"],
+        "cwd": "apps/text-service-1/backend"
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["prisma-generate"],
+      "options": {
+        "command": "nodemon",
+        "cwd": "apps/text-service-1/backend",
+        "envFile": "apps/text-service-1/.env"
+      }
+    }
+  }
+}

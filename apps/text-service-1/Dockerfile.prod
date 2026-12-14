@@ -9,10 +9,8 @@ RUN corepack enable && corepack prepare pnpm@12.10.1 --activate
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml nx.json tsconfig.base.json pnpm-workspace.yaml ./
-COPY --parents apps/text-service-1/*/package.json generated/text-service-1/default/types/package.json ./
+COPY apps/text-service-1/backend/package.json apps/text-service-1/backend/
 
-# The generated Prisma client is not a workspace package, so the committed
-# lockfile matches as-is.
 RUN --mount=type=secret,id=npmrc,target=/app/.npmrc pnpm install --frozen-lockfile
 
 # ========================================================
@@ -23,46 +21,16 @@ FROM --platform=$BUILDPLATFORM deps AS build
 ENV PRISMA_CLI_BINARY_TARGETS="linux-musl,linux-musl-arm64-openssl-3.0.x"
 
 COPY . .
-# Only this app's dependencies are installed: drop the other apps so Nx doesn't load their configs
-# (e.g. another app's vite.config.ts) while building the project graph.
+# Only this app's dependencies are installed: drop the other apps so Nx doesn't load their configs.
 RUN find apps -mindepth 1 -maxdepth 1 ! -name text-service-1 -exec rm -rf {} +
 
 # Generate Prisma client for Linux
 RUN cd apps/text-service-1 && DATABASE_URL=postgresql://dummy:dummy@localhost:5432/dummy npx prisma generate --config prisma/default/prisma.config.ts
 
-# Build applications
 RUN npx nx build text-service-1-backend
 
 # Create flat node_modules for backend (no pnpm symlinks)
 RUN pnpm --filter @text-service-1/backend deploy --legacy --prod /app/deployed-backend
-
-# Transpile resource & data-source .ts → .js for runtime require()
-COPY apps/text-service-1/crouton-backend/src/app/resources /app/dist/apps/text-service-1/crouton-backend/resources
-COPY apps/text-service-1/crouton-backend/src/app/data-sources /app/dist/apps/text-service-1/crouton-backend/data-sources
-RUN find /app/dist/apps/text-service-1/crouton-backend/resources -name '*.ts' \
-    | while read f; do \
-        npx esbuild "$f" --outfile="${f%.ts}.js" --platform=node --format=cjs --target=node22; \
-      done \
-    && find /app/dist/apps/text-service-1/crouton-backend/resources -name '*.ts' -delete
-# Bundle each data source so any @annophis/* lib it imports (tsconfig paths, not packages; none do today) is inlined,
-# and keep npm packages and the generated client (copied into node_modules below) external.
-RUN find apps/text-service-1/crouton-backend/src/app/data-sources -name 'index.ts' \
-    | while read f; do \
-        out="/app/dist/apps/text-service-1/crouton-backend/data-sources/${f#apps/text-service-1/crouton-backend/src/app/data-sources/}"; \
-        npx esbuild "$f" --bundle --packages=external --external:'@text-service-1/*' \
-          --tsconfig=apps/text-service-1/crouton-backend/tsconfig.json \
-          --outfile="${out%.ts}.js" --platform=node --format=cjs --target=node22; \
-      done \
-    && find /app/dist/apps/text-service-1/crouton-backend/data-sources -name '*.ts' -delete
-
-# Transpile generated types .ts → .js
-RUN mkdir -p /app/generated/text-service-1/default/types/src && find /app/generated/text-service-1/default/types/src -name '*.ts' \
-    | while read f; do \
-        npx esbuild "$f" --outfile="${f%.ts}.js" --platform=node --format=cjs --target=node22; \
-      done \
-    && find /app/generated/text-service-1/default/types/src -name '*.ts' -delete \
-    && sed -i 's/index\.ts/index.js/g' /app/generated/text-service-1/default/types/package.json \
-    && grep -rl 'client/index' /app/generated/text-service-1/default/types/src | while read f; do sed -i 's#\.\./\.\./\.\./client/index#@text-service-1/generated-default-client#g' "$f"; sed -i 's#\.\./\.\./client/index#@text-service-1/generated-default-client#g' "$f"; done
 
 # ========================================================
 # Stage 3: Production
@@ -77,27 +45,20 @@ ENV APP_VERSION=${VERSION}
 ENV BUILD_SHA=${BUILD_SHA}
 ENV NODE_ENV=production
 
-COPY --from=build /app/dist/apps/text-service-1/crouton-backend ./backend
+COPY --from=build /app/dist/apps/text-service-1/backend ./backend
 COPY --from=build /app/deployed-backend/node_modules ./node_modules
-COPY --from=build /app/generated/text-service-1/default/client ./generated/client
-# Not a workspace package (see pnpm-workspace.yaml) — place it where the
-# runtime-required data-sources resolve `@text-service-1/generated-default-client`.
+# The generated client is not a workspace package: main.js requires it as `@text-service-1/generated-default-client`.
 COPY --from=build /app/generated/text-service-1/default/client ./node_modules/@text-service-1/generated-default-client
-COPY --from=build /app/generated/text-service-1/default/types ./node_modules/@text-service-1/generated-default-types
-
-# Crouton config (runtime: CroutonApiModule.forResourceDir looks for crouton.json)
-COPY apps/text-service-1/crouton.json apps/text-service-1/crouton.enums.json ./
 COPY apps/text-service-1/prisma ./prisma
 
 EXPOSE 3000
 
-COPY --chmod=755 <<'EOF' /usr/local/bin/annophis-start
+COPY --chmod=755 <<'EOS' /usr/local/bin/annophis-start
 #!/bin/sh
 # `migrate` -> apply this app's Prisma migrations and exit; anything else -> start the app
 if [ "$1" = migrate ]; then
   exec node /app/node_modules/prisma/build/index.js migrate deploy --config /app/prisma/default/prisma.config.ts
 fi
 exec node /app/backend/main.js
-EOF
+EOS
 ENTRYPOINT ["annophis-start"]
-

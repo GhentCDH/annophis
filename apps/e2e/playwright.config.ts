@@ -1,4 +1,4 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig } from '@playwright/test';
 
 /**
  * End-to-end tests against the running stack (`docker compose up`).
@@ -12,14 +12,12 @@ export default defineConfig({
   reporter: process.env['CI'] ? [['html', { open: 'never', outputFolder: 'playwright-report' }], ['github'], ['list']] : 'list',
   outputDir: 'test-results',
   use: {
-    baseURL: process.env['GATEWAY_URL'] ?? 'http://localhost:6200',
+    baseURL: process.env['GATEWAY_URL'] ?? 'http://localhost:6100',
     trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
   },
   projects: [
-    // API-only provider contract tests (nx run e2e:contract); no browser, no login
+    // API-only provider contract tests (nx run e2e:contract)
     { name: 'contract', testMatch: /.*\.contract\.ts/ },
-    { name: 'setup', testMatch: /.*\.setup\.ts/ },
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, dependencies: ['setup'] },
+    { name: 'api', testMatch: /.*\.spec\.ts/ },
   ],
 });

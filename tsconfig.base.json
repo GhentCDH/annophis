@@ -4,9 +4,7 @@
     "declarationMap": true,
     "importHelpers": true,
     "isolatedModules": true,
-    "lib": [
-      "es2022"
-    ],
+    "lib": ["es2022"],
     "module": "preserve",
     "moduleResolution": "bundler",
     "noEmitOnError": true,
@@ -18,111 +16,18 @@
     "target": "es2022",
     "baseUrl": ".",
     "paths": {
-      "@gateway/generated-default-types": [
-        "./generated/gateway/default/types/src"
-      ],
-      "@gateway/generated-default-types/*": [
-        "./generated/gateway/default/types/src/*"
-      ],
-      "@gateway/generated-default-client": [
-        "./generated/gateway/default/client"
-      ],
-      "@gateway/generated-default-client/*": [
-        "./generated/gateway/default/client/*"
-      ],
-      "@ml-adapter/generated-default-types": [
-        "./generated/ml-adapter/default/types/src"
-      ],
-      "@ml-adapter/generated-default-types/*": [
-        "./generated/ml-adapter/default/types/src/*"
-      ],
-      "@ml-adapter/generated-default-client": [
-        "./generated/ml-adapter/default/client"
-      ],
-      "@ml-adapter/generated-default-client/*": [
-        "./generated/ml-adapter/default/client/*"
-      ],
-      "@ms-projects/generated-default-types": [
-        "./generated/ms-projects/default/types/src"
-      ],
-      "@ms-projects/generated-default-types/*": [
-        "./generated/ms-projects/default/types/src/*"
-      ],
-      "@ms-projects/generated-default-client": [
-        "./generated/ms-projects/default/client"
-      ],
-      "@ms-projects/generated-default-client/*": [
-        "./generated/ms-projects/default/client/*"
-      ],
-      "@ms-corpora/generated-default-types": [
-        "./generated/ms-corpora/default/types/src"
-      ],
-      "@ms-corpora/generated-default-types/*": [
-        "./generated/ms-corpora/default/types/src/*"
-      ],
-      "@ms-corpora/generated-default-client": [
-        "./generated/ms-corpora/default/client"
-      ],
-      "@ms-corpora/generated-default-client/*": [
-        "./generated/ms-corpora/default/client/*"
-      ],
-      "@ms-annotation/prisma": [
-        "./generated/ms-annotation/prisma/client.ts"
-      ],
-      "@ms-metadata/generated-default-types": [
-        "./generated/ms-metadata/default/types/src"
-      ],
-      "@ms-metadata/generated-default-types/*": [
-        "./generated/ms-metadata/default/types/src/*"
-      ],
-      "@ms-metadata/generated-default-client": [
-        "./generated/ms-metadata/default/client"
-      ],
-      "@ms-metadata/generated-default-client/*": [
-        "./generated/ms-metadata/default/client/*"
-      ],
-      "@text-service-1/generated-default-types": [
-        "./generated/text-service-1/default/types/src"
-      ],
-      "@text-service-1/generated-default-types/*": [
-        "./generated/text-service-1/default/types/src/*"
-      ],
-      "@text-service-1/generated-default-client": [
-        "./generated/text-service-1/default/client"
-      ],
-      "@text-service-1/generated-default-client/*": [
-        "./generated/text-service-1/default/client/*"
-      ],
-      "@text-service-2/generated-default-types": [
-        "./generated/text-service-2/default/types/src"
-      ],
-      "@text-service-2/generated-default-types/*": [
-        "./generated/text-service-2/default/types/src/*"
-      ],
-      "@text-service-2/generated-default-client": [
-        "./generated/text-service-2/default/client"
-      ],
-      "@text-service-2/generated-default-client/*": [
-        "./generated/text-service-2/default/client/*"
-      ],
-      "@annophis/domain-types": [
-        "./libs/domain-types/src/index.ts"
-      ],
-      "@annophis/contracts": [
-        "./libs/contracts/src/index.ts"
-      ],
-      "@annophis/events": [
-        "./libs/events/src/index.ts"
-      ],
-      "@annophis/service-auth": [
-        "./libs/service-auth/src/index.ts"
-      ],
-      "@annophis/service-kit": [
-        "./libs/service-kit/src/index.ts"
-      ],
-      "@annophis/testing": [
-        "./libs/testing/src/index.ts"
-      ]
+      "@gateway/generated-default-client": ["./generated/gateway/default/client"],
+      "@ml-adapter/generated-default-client": ["./generated/ml-adapter/default/client"],
+      "@ms-projects/generated-default-client": ["./generated/ms-projects/default/client"],
+      "@ms-annotation/prisma": ["./generated/ms-annotation/prisma/client.ts"],
+      "@text-service-1/generated-default-client": ["./generated/text-service-1/default/client"],
+      "@text-service-2/generated-default-client": ["./generated/text-service-2/default/client"],
+      "@annophis/domain-types": ["./libs/domain-types/src/index.ts"],
+      "@annophis/contracts": ["./libs/contracts/src/index.ts"],
+      "@annophis/events": ["./libs/events/src/index.ts"],
+      "@annophis/service-auth": ["./libs/service-auth/src/index.ts"],
+      "@annophis/service-kit": ["./libs/service-kit/src/index.ts"],
+      "@annophis/testing": ["./libs/testing/src/index.ts"]
     },
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true
