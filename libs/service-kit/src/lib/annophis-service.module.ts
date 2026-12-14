@@ -1,8 +1,11 @@
 import { Controller, Get, Global, Inject, Injectable, Logger, Module } from '@nestjs/common';
 import type { DynamicModule, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 
 import { EVENTS_OPTIONS, EventBus, getOutboxStore, relayOutbox } from '@annophis/events';
 import type { EventsOptions } from '@annophis/events';
+
+import { PrismaErrorInterceptor } from './prisma-errors';
 
 // Explicit @Inject everywhere: `pnpm dev` runs tsx (esbuild), which emits no decorator metadata.
 @Controller()
@@ -83,7 +86,7 @@ class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
 /**
  * Wiring every Annophis backend imports once: `AnnophisServiceModule.forRoot()`.
  * The service name defaults to SERVICE_NAME; startup fails without one.
- * Provides the EventBus, the OutboxRelay and /health + /hello.
+ * Provides the EventBus, the OutboxRelay, /health + /hello, and maps Prisma errors to HTTP errors.
  */
 @Global()
 @Module({})
@@ -100,6 +103,7 @@ export class AnnophisServiceModule {
         EventBus,
         HelloListener,
         OutboxRelay,
+        { provide: APP_INTERCEPTOR, useClass: PrismaErrorInterceptor },
       ],
       exports: [EventBus],
     };

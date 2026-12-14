@@ -8,15 +8,90 @@ datasource db {
   // url is provided by prisma/default/prisma.config.ts (Prisma 7 forbids `url` here)
 }
 
-/// A research project.
+/// A research project. Works with corpora and has members.
 model Project {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String          @id @default(uuid()) @db.Uuid
   name        String
   description String?
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  corpora     ProjectCorpus[]
+  members     ProjectMember[]
 
   @@map("project")
+}
+
+/// A collection of texts. The texts themselves live in a text service.
+model Corpus {
+  id          String          @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  texts       Text[]
+  projects    ProjectCorpus[]
+
+  @@map("corpus")
+}
+
+/// A project works with a corpus (many-to-many).
+model ProjectCorpus {
+  projectId String   @map("project_id") @db.Uuid
+  corpusId  String   @map("corpus_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  corpus    Corpus   @relation(fields: [corpusId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, corpusId])
+  @@index([corpusId])
+  @@map("project_corpus")
+}
+
+/// A text of a corpus: a reference (URN) to a text in a text service. One text can be in several corpora.
+model Text {
+  corpusId   String   @map("corpus_id") @db.Uuid
+  externalId String   @map("external_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  corpus     Corpus   @relation(fields: [corpusId], references: [id], onDelete: Cascade)
+
+  @@id([corpusId, externalId])
+  @@index([externalId])
+  @@map("text")
+}
+
+/// An Annophis user.
+model User {
+  id          String          @id @default(uuid()) @db.Uuid
+  email       String?
+  displayName String?         @map("display_name")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  memberships ProjectMember[]
+
+  @@map("user")
+}
+
+enum ProjectRole {
+  owner
+  editor
+  viewer
+
+  @@map("project_role")
+}
+
+/// A user's role in a project.
+model ProjectMember {
+  projectId String      @map("project_id") @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  role      ProjectRole
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@index([userId])
+  @@map("project_member")
 }
 
 /// Transactional outbox: written in the same transaction as the entity change (withEntityEvents in

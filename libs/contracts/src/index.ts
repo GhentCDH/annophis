@@ -3,3 +3,7 @@ export * from './lib/events';
 export * from './lib/gateway/health-services';
 export * from './lib/ms-annotation';
 export * from './lib/service-kit/service-kit';
+export * from './lib/common';
+export * from './lib/ms-projects/corpora';
+export * from './lib/ms-projects/projects';
+export * from './lib/ms-projects/users';
