@@ -1,9 +1,10 @@
 import { Controller, Get, Global, Inject, Injectable, Logger, Module } from '@nestjs/common';
 import type { DynamicModule, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 
 import { EVENTS_OPTIONS, EventBus, getOutboxStore, relayOutbox } from '@annophis/events';
 import type { EventsOptions } from '@annophis/events';
+import { Public, ServiceAuthGuard } from '@annophis/service-auth';
 
 import { PrismaErrorInterceptor } from './prisma-errors';
 
@@ -15,6 +16,7 @@ class HealthController {
     @Inject(EVENTS_OPTIONS) private readonly o: EventsOptions,
   ) {}
 
+  @Public()
   @Get('health')
   health() {
     return { service: this.o.service, status: 'ok', bus: this.bus.isConnected() };
@@ -87,6 +89,7 @@ class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
  * Wiring every Annophis backend imports once: `AnnophisServiceModule.forRoot()`.
  * The service name defaults to SERVICE_NAME; startup fails without one.
  * Provides the EventBus, the OutboxRelay, /health + /hello, and maps Prisma errors to HTTP errors.
+ * Every route needs a service API key (global ServiceAuthGuard) unless it is marked `@Public()`.
  */
 @Global()
 @Module({})
@@ -104,6 +107,7 @@ export class AnnophisServiceModule {
         HelloListener,
         OutboxRelay,
         { provide: APP_INTERCEPTOR, useClass: PrismaErrorInterceptor },
+        { provide: APP_GUARD, useClass: ServiceAuthGuard },
       ],
       exports: [EventBus],
     };

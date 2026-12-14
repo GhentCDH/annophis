@@ -83,6 +83,9 @@ job "[[ job_name ]]" {
         ENVIRONMENT=[[ defs.environment ]]
         {{ with secret "kv_nomad/ghentcdh/annophis" }}
         DATABASE_URL={{ index .Data.data "[[ app.env ]]_DATABASE_URL" }}
+        SERVICE_AUTH=on
+        SERVICE_API_KEY={{ index .Data.data "[[ app.env ]]_API_KEY" }}
+        SERVICE_API_KEYS={{ .Data.data.SERVICE_API_KEYS }}
         [%- if app.name == "gateway" %]
         [%- for svc in apps if svc.name != "gateway" %]
         ANNOPHIS_[[ svc.env ]]_URL=http://127.0.0.1:[[ svc.port ]]

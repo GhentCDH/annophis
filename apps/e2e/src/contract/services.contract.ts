@@ -2,12 +2,15 @@ import { expect, test } from '@playwright/test';
 
 import { HealthResponse, HelloResponse, ServicesHealthResponse } from '@annophis/contracts';
 
-import { services } from '../services';
+import { apiKeyHeaders, services } from '../services';
 
 /**
  * Provider contract tests: every running service must answer with payloads that parse against the schemas in
  * @annophis/contracts. A change to a service that breaks its contract fails here, before any UI test runs.
+ * They call each service directly, as another service would, so they send a service API key.
  */
+test.use({ extraHTTPHeaders: apiKeyHeaders });
+
 for (const { name, url } of services) {
   test.describe(name, () => {
     test('GET /health matches HealthResponse', async ({ request }) => {

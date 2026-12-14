@@ -58,6 +58,7 @@ services:
       gateway-migrate: { condition: service_completed_successfully }
     environment:
       SERVICE_NAME: gateway
+      SERVICE_API_KEY: ${GATEWAY_API_KEY}
       DATABASE_URL: ${GATEWAY_DATABASE_URL}
       NATS_URL: nats://nats:4222
       BACKEND_PORT: 3000
@@ -87,6 +88,7 @@ services:
       ms-projects-migrate: { condition: service_completed_successfully }
     environment:
       SERVICE_NAME: ms-projects
+      SERVICE_API_KEY: ${MS_PROJECTS_API_KEY}
       DATABASE_URL: ${MS_PROJECTS_DATABASE_URL}
       NATS_URL: nats://nats:4222
       BACKEND_PORT: 3000
@@ -105,6 +107,7 @@ services:
       ms-annotation-migrate: { condition: service_completed_successfully }
     environment:
       SERVICE_NAME: ms-annotation
+      SERVICE_API_KEY: ${MS_ANNOTATION_API_KEY}
       DATABASE_URL: ${MS_ANNOTATION_DATABASE_URL}
       NATS_URL: nats://nats:4222
       BACKEND_PORT: 3000
@@ -123,6 +126,7 @@ services:
       text-service-1-migrate: { condition: service_completed_successfully }
     environment:
       SERVICE_NAME: text-service-1
+      SERVICE_API_KEY: ${TEXT_SERVICE_1_API_KEY}
       DATABASE_URL: ${TEXT_SERVICE_1_DATABASE_URL}
       NATS_URL: nats://nats:4222
       BACKEND_PORT: 3000
@@ -141,6 +145,7 @@ services:
       text-service-2-migrate: { condition: service_completed_successfully }
     environment:
       SERVICE_NAME: text-service-2
+      SERVICE_API_KEY: ${TEXT_SERVICE_2_API_KEY}
       DATABASE_URL: ${TEXT_SERVICE_2_DATABASE_URL}
       NATS_URL: nats://nats:4222
       BACKEND_PORT: 3000
@@ -159,6 +164,7 @@ services:
       ml-adapter-migrate: { condition: service_completed_successfully }
     environment:
       SERVICE_NAME: ml-adapter
+      SERVICE_API_KEY: ${ML_ADAPTER_API_KEY}
       DATABASE_URL: ${ML_ADAPTER_DATABASE_URL}
       NATS_URL: nats://nats:4222
       BACKEND_PORT: 3000

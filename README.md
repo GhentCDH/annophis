@@ -55,7 +55,7 @@ The dev containers keep the pnpm store inside their `node_modules` volume, so a 
 
 Postgres reads its init files only on an empty volume. To reset: `docker compose down && rm -rf var`.
 
-There is no authentication yet: never expose the services publicly.
+Services only accept calls with a service API key (`X-Api-Key`, see the `annophis-service-auth` skill); clients go through the gateway, which adds its key. There is no user login yet: never expose the gateway publicly.
 
 ### Production images
 

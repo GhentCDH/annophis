@@ -1,6 +1,6 @@
 # Architecture
 
-Annophis is a set of small services. Each **owns its data** (its own Postgres schema) and talks to the others only through **REST** or **events on the bus**. There is no frontend and no authentication yet.
+Annophis is a set of small services. Each **owns its data** (its own Postgres schema) and talks to the others only through **REST** or **events on the bus**. Services accept only calls with a service API key (`X-Api-Key`); the gateway adds its own key when it proxies. There is no user login and no real frontend yet.
 
 ## Overview
 
@@ -64,7 +64,7 @@ flowchart LR
   apps --> svcapp["#lt;svc#gt;/<br/>backend/, prisma/, .env.example"]
   apps --> e2e["e2e/<br/>Playwright"]
   libs --> shared["domain-types · contracts<br/>(scope:shared)"]
-  libs --> back["events · service-kit · testing<br/>(scope:backend)"]
+  libs --> back["events · service-auth · service-kit · testing<br/>(scope:backend)"]
   gen --> gensvc["#lt;svc#gt;/default/client<br/>Prisma client, git-ignored"]
   docker --> init["init-data/ (Postgres) · keycloak/ (realm, unused for now)"]
 ```

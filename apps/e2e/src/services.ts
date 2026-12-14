@@ -14,3 +14,6 @@ export const services = Object.entries(ports).map(([name, port]) => ({
     process.env[`E2E_${name.toUpperCase().replace(/-/g, '_')}_URL`] ??
     `http://localhost:${port}`,
 }));
+
+/** For calling a service directly (not through the gateway): a valid service API key. */
+export const apiKeyHeaders = { 'X-Api-Key': process.env['E2E_API_KEY'] ?? 'dev-key-gateway' };

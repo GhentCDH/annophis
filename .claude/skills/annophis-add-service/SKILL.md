@@ -27,6 +27,7 @@ Every service has the same shape, so copy an existing one with no models of its 
    - `compose.yml`: include `compose.app.<svc>.yml`.
    - `docker/init-data/01-schemas.sql`: `CREATE USER <svc_u> WITH PASSWORD 'dev' CREATEDB; CREATE SCHEMA <svc_u> AUTHORIZATION <svc_u>; GRANT CREATE ON DATABASE annophis TO <svc_u>;`. It runs on an empty volume only, so reset with `docker compose down && rm -rf var/pgdata`.
    - `apps/gateway/backend/src/services.ts`, `apps/e2e/src/services.ts`, and `ANNOPHIS_<SVC_U>_URL` in `compose.app.gateway.yml`.
+   - API key: `SERVICE_API_KEY=dev-key-<svc>` in its `.env.example`, and add `dev-key-<svc>` to `SERVICE_API_KEYS` in every service's `.env.example` (see the `annophis-service-auth` skill).
    - Production: `compose.prod.yml` (`<svc>-migrate` + `<svc>`), `compose.prod.smoke.yml`, `.env.prod.example`, the matrix in `.github/workflows/docker-build.yml`, the port list in `.github/workflows/e2e.yml`, and `deploy/nomad/annophis/*.vars.yaml`.
    - The Ports table in `AGENTS.md`.
 5. Verify: `pnpm install`, `pnpm nx run-many -t lint typecheck build`, then `docker compose up`.

@@ -4,7 +4,7 @@ Copy-ready job for [`nomad-jobs-ns-ghentcdh`](https://github.ugent.be/containers
 
 - `job.nomad.hcl.j2`: one group, one task per app plus a NATS sidecar and one migrate prestart task per app. Only the gateway is published (:3000 → `nomad-lb` vhost); its health check is `/health/services`.
 - `<env>.vars.yaml`: the version, domain and image per app. Deploy a release by bumping the image tags.
-- Secrets live in Vault `kv_nomad/ghentcdh/annophis`, with the same keys as `.env.prod.example`: `<APP>_DATABASE_URL` for every app.
+- Secrets live in Vault `kv_nomad/ghentcdh/annophis`, with the same keys as `.env.prod.example`: `<APP>_DATABASE_URL` and `<APP>_API_KEY` for every app, plus `SERVICE_API_KEYS`.
 
 **Not verified against the cluster yet.** Before the first deploy, check:
 - the `base/task.j2` and `base/network.j2` macro arguments;

@@ -34,7 +34,7 @@ describe('ServiceAuthGuard', () => {
   beforeEach(() => {
     vi.stubEnv('SERVICE_AUTH', 'on');
     vi.stubEnv('SERVICE_NAME', 'ms-projects');
-    vi.stubEnv('SERVICE_API_KEYS', 'k1,k2');
+    vi.stubEnv('SERVICE_API_KEYS', 'k1, k2');
     vi.stubEnv('INTERNAL_JWT_SECRET', SECRET);
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -68,16 +68,23 @@ describe('ServiceAuthGuard', () => {
     expect(req.caller).toMatchObject({ type: 'user', userId: 'u2', email: 'a@b.c', roles: ['viewer'] });
   });
 
-  it('ignores a token sent as Authorization (that header carries the crouton session)', async () => {
+  it('ignores a token sent as Authorization', async () => {
     await expect(guard.canActivate(ctxFor({ authorization: `Bearer ${await sign()}` }).ctx)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
   });
 
+  it('rejects every key when no keys are configured', async () => {
+    vi.stubEnv('SERVICE_API_KEYS', '');
+    await expect(guard.canActivate(ctxFor({ 'x-api-key': '' }).ctx)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it.each([
     ['no credentials', async () => ({})],
     ['unknown API key', async () => ({ 'x-api-key': 'nope' })],
-    ['token for another service', async () => ({ 'x-internal-token': await sign({ aud: 'ms-corpora' }) })],
+    ['a prefix of an API key', async () => ({ 'x-api-key': 'k' })],
+    ['an API key as Authorization', async () => ({ authorization: 'k1' })],
+    ['token for another service', async () => ({ 'x-internal-token': await sign({ aud: 'ms-annotation' }) })],
     ['token from another issuer', async () => ({ 'x-internal-token': await sign({ iss: 'someone' }) })],
     ['token with wrong secret', async () => ({ 'x-internal-token': await sign({}, 'other') })],
     ['expired token', async () => ({ 'x-internal-token': await sign({ exp: '-1s' }) })],

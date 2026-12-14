@@ -14,9 +14,12 @@ import {
   UserPage,
 } from '@annophis/contracts';
 
-import { services } from '../services';
+import { apiKeyHeaders, services } from '../services';
 
 const api = services.find((s) => s.name === 'ms-projects')?.url ?? 'http://localhost:6101';
+
+// provider contract: call the service itself, as another service would
+test.use({ extraHTTPHeaders: apiKeyHeaders });
 
 /** Every ms-projects endpoint answers with payloads that parse against its schema in @annophis/contracts. */
 test('ms-projects responses match the contracts', async ({ request }) => {

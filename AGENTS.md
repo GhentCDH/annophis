@@ -43,13 +43,13 @@ Use the `annophis-lib` skill to pick the right lib kind.
 - **Service boundaries.** A service owns its Postgres schema (`?schema=<svc>`). It never reads another service's schema. Services talk to each other via REST or bus events only.
 - **Contracts are the single source of truth.** REST DTOs and event schemas (Zod) live in `libs/contracts/<svc>/`. Every schema has fixture payloads in a test.
 - **Writes go through the service's Prisma client.** Every write stores its event in the service's `outbox` table in the same transaction (`withEntityEvents` in `libs/events`), and the outbox relay publishes it. Controllers never publish entity events.
-- **No auth yet.** There is no login and no service-to-service auth. Never expose the services publicly.
+- **Service-to-service auth only.** Every service route needs an `X-Api-Key` from `SERVICE_API_KEYS` (global `ServiceAuthGuard`, `@annophis/service-auth`), except `@Public()` ones like `/health`. The gateway adds its own key when it proxies. There is no user login yet, so anyone who reaches the gateway can use every API: never expose it publicly.
 - Code style: TypeScript strict, `type` over `interface`, arrow functions, `import type` for type-only imports.
 - Commit messages follow Conventional Commits.
 
 ## Gateway
 
-- **The only entry point.** `/<svc>/*` is proxied to that service with the prefix stripped (`service-proxy.ts`), e.g. `GET /ms-projects/projects`. Clients never call a service directly; in production only the gateway is published. In dev the service ports stay open for debugging and the per-service contract tests.
+- **The only entry point.** `/<svc>/*` is proxied to that service with the prefix stripped (`service-proxy.ts`), e.g. `GET /ms-projects/projects`. The proxy sets `X-Api-Key` to the gateway's own `SERVICE_API_KEY` and drops any key the client sent. Clients never call a service directly; in production only the gateway is published. In dev the service ports stay open for debugging and the per-service contract tests.
 - `GET /health/services` gives the health of the whole stack (503 when any service is down or off the bus).
 - `/dev-ui/` (not when `NODE_ENV=production`): a throwaway test page for the ms-projects API, `apps/gateway/backend/dev-ui/index.html`. One HTML file with Vue, Tailwind and daisyUI from the CDN, no build step. It calls ms-projects through the gateway (`/ms-projects`, `?api=` overrides it). Replace it with a real Vue app on 62xx when we need one.
 - The service list (name, port) lives in `apps/gateway/backend/src/services.ts`. URLs come from `ANNOPHIS_<SVC>_URL`, else `localhost:<port>`.
@@ -85,6 +85,7 @@ Plain markdown; any agent can read them.
 | `annophis-lib`         | adding a shared lib under `libs/`                        |
 | `annophis-contract`    | adding or changing a DTO or event schema                 |
 | `annophis-events`      | publishing or subscribing to bus events                  |
+| `annophis-service-auth`| public routes, calling another service, debugging 401s   |
 | `annophis-e2e`         | Playwright tests in `apps/e2e` against the running stack |
 
 ## Libs
@@ -94,7 +95,8 @@ Plain markdown; any agent can read them.
 | `@annophis/domain-types` | shared  | Zod primitives: `TextUrn`, `TextSelector` (NFC code points), W3C `Annotation`                                                      |
 | `@annophis/contracts`    | shared  | REST DTOs and event schemas per service; the single source of truth                                                                |
 | `@annophis/events`       | backend | `EventBus` (NATS JetStream); `withEntityEvents()`, which writes every change's event to the transactional outbox; the outbox relay |
-| `@annophis/service-kit`  | backend | `AnnophisServiceModule.forRoot(...)`: EventBus, outbox relay, `/health`, `/hello`                                                  |
+| `@annophis/service-auth` | backend | `ServiceAuthGuard` (service API keys), `@Public()`                                                                                 |
+| `@annophis/service-kit`  | backend | `AnnophisServiceModule.forRoot(...)`: EventBus, outbox relay, `/health`, `/hello`, global `ServiceAuthGuard`, Prisma error mapping  |
 | `@annophis/testing`      | backend | `createEventBusMock()` and other test helpers                                                                                      |
 
 ## Ports
