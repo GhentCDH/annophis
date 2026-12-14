@@ -34,6 +34,7 @@ Annophis only uses ports 6100–6499 (see the Ports section in [AGENTS.md](AGENT
 | What | URL |
 |---|---|
 | Stack health | http://localhost:6100/health/services |
+| Dev UI (projects, corpora, users) | http://localhost:6100/dev-ui/ (dev only, no auth) |
 | API docs (Swagger) | http://localhost:61xx/docs (each backend) |
 | Service backends | http://localhost:6100 (gateway), 6101/6103 (`ms-*`), 6110/6111 (text services), 6120 (ml-adapter) |
 | Keycloak | http://localhost:6480 (console `admin`/`admin`; realm `annophis`). Not used by the apps yet. |

@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Annophis dev UI</title>
+    <!-- Dev-only test page: no build step, everything from the CDN. Served by the gateway at /dev-ui/. -->
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5.0.43/daisyui.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11/dist/index.global.js"></script>
+    <style>[v-cloak] { display: none; }</style>
+  </head>
+  <body class="bg-base-200 min-h-screen">
+    <div id="app" v-cloak class="max-w-6xl mx-auto p-4 space-y-4">
+      <div class="navbar bg-base-100 rounded-box shadow-sm">
+        <div class="flex-1 px-2">
+          <span class="text-lg font-semibold">Annophis dev UI</span>
+          <span class="badge badge-ghost ml-2">{{ api }}</span>
+        </div>
+        <div role="tablist" class="tabs tabs-box">
+          <a v-for="t in ['projects', 'corpora', 'users']" :key="t" role="tab" class="tab capitalize"
+             :class="{ 'tab-active': tab === t }" @click="tab = t">{{ t }}</a>
+        </div>
+      </div>
+
+      <div v-if="error" role="alert" class="alert alert-error">
+        <span class="break-all">{{ error }}</span>
+        <button class="btn btn-sm btn-ghost" @click="error = ''">✕</button>
+      </div>
+
+      <!-- Projects -->
+      <div v-if="tab === 'projects'" class="grid md:grid-cols-3 gap-4">
+        <div class="card bg-base-100 shadow-sm">
+          <div class="card-body">
+            <h2 class="card-title">Projects <span class="badge">{{ projects.length }}</span></h2>
+            <form class="join w-full" @submit.prevent="createProject">
+              <input v-model="newProject" class="input join-item w-full" placeholder="New project name" />
+              <button class="btn btn-primary join-item">Add</button>
+            </form>
+            <ul class="menu w-full p-0">
+              <li v-for="p in projects" :key="p.id">
+                <a :class="{ 'menu-active': project?.id === p.id }" @click="openProject(p)">{{ p.name }}</a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div v-if="project" class="md:col-span-2 space-y-4">
+          <div class="card bg-base-100 shadow-sm">
+            <div class="card-body gap-3">
+              <div class="flex justify-between items-center">
+                <h2 class="card-title">Project</h2>
+                <button class="btn btn-error btn-sm btn-outline" @click="removeProject">Delete</button>
+              </div>
+              <label class="floating-label"><span>Name</span><input v-model="project.name" class="input w-full" /></label>
+              <label class="floating-label"><span>Description</span><textarea v-model="project.description" class="textarea w-full"></textarea></label>
+              <div class="flex justify-between items-center">
+                <code class="text-xs opacity-60">{{ project.id }}</code>
+                <button class="btn btn-primary btn-sm" @click="saveProject">Save</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card bg-base-100 shadow-sm">
+            <div class="card-body">
+              <h2 class="card-title">Corpora</h2>
+              <form class="join" @submit.prevent="linkCorpus">
+                <select v-model="corpusToLink" class="select join-item w-full">
+                  <option disabled value="">Link a corpus…</option>
+                  <option v-for="c in corpora.filter((c) => !projectCorpora.some((l) => l.id === c.id))" :key="c.id" :value="c.id">{{ c.name }}</option>
+                </select>
+                <button class="btn join-item" :disabled="!corpusToLink">Link</button>
+              </form>
+              <table class="table table-sm">
+                <tbody>
+                  <tr v-for="c in projectCorpora" :key="c.id">
+                    <td>{{ c.name }}</td>
+                    <td class="text-right"><button class="btn btn-ghost btn-xs" @click="unlinkCorpus(c)">Unlink</button></td>
+                  </tr>
+                  <tr v-if="!projectCorpora.length"><td class="opacity-60">No corpora linked.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card bg-base-100 shadow-sm">
+            <div class="card-body">
+              <h2 class="card-title">Members</h2>
+              <form class="join" @submit.prevent="putMember(memberToAdd, roleToAdd)">
+                <select v-model="memberToAdd" class="select join-item w-full">
+                  <option disabled value="">Add a user…</option>
+                  <option v-for="u in users.filter((u) => !members.some((m) => m.userId === u.id))" :key="u.id" :value="u.id">{{ userLabel(u) }}</option>
+                </select>
+                <select v-model="roleToAdd" class="select join-item w-32">
+                  <option v-for="r in roles" :key="r">{{ r }}</option>
+                </select>
+                <button class="btn join-item" :disabled="!memberToAdd">Add</button>
+              </form>
+              <table class="table table-sm">
+                <tbody>
+                  <tr v-for="m in members" :key="m.userId">
+                    <td>{{ userLabel(users.find((u) => u.id === m.userId)) }}</td>
+                    <td>
+                      <select class="select select-sm w-32" :value="m.role" @change="putMember(m.userId, $event.target.value)">
+                        <option v-for="r in roles" :key="r">{{ r }}</option>
+                      </select>
+                    </td>
+                    <td class="text-right"><button class="btn btn-ghost btn-xs" @click="removeMember(m)">Remove</button></td>
+                  </tr>
+                  <tr v-if="!members.length"><td class="opacity-60">No members.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Corpora -->
+      <div v-if="tab === 'corpora'" class="grid md:grid-cols-3 gap-4">
+        <div class="card bg-base-100 shadow-sm">
+          <div class="card-body">
+            <h2 class="card-title">Corpora <span class="badge">{{ corpora.length }}</span></h2>
+            <form class="join w-full" @submit.prevent="createCorpus">
+              <input v-model="newCorpus" class="input join-item w-full" placeholder="New corpus name" />
+              <button class="btn btn-primary join-item">Add</button>
+            </form>
+            <ul class="menu w-full p-0">
+              <li v-for="c in corpora" :key="c.id">
+                <a :class="{ 'menu-active': corpus?.id === c.id }" @click="openCorpus(c)">{{ c.name }}</a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div v-if="corpus" class="md:col-span-2 space-y-4">
+          <div class="card bg-base-100 shadow-sm">
+            <div class="card-body gap-3">
+              <div class="flex justify-between items-center">
+                <h2 class="card-title">Corpus</h2>
+                <button class="btn btn-error btn-sm btn-outline" @click="removeCorpus">Delete</button>
+              </div>
+              <label class="floating-label"><span>Name</span><input v-model="corpus.name" class="input w-full" /></label>
+              <label class="floating-label"><span>Description</span><textarea v-model="corpus.description" class="textarea w-full"></textarea></label>
+              <div class="flex justify-between items-center">
+                <code class="text-xs opacity-60">{{ corpus.id }}</code>
+                <button class="btn btn-primary btn-sm" @click="saveCorpus">Save</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card bg-base-100 shadow-sm">
+            <div class="card-body">
+              <h2 class="card-title">Texts <span class="badge">{{ texts.length }}</span></h2>
+              <form class="join" @submit.prevent="addText">
+                <input v-model="newText" class="input join-item w-full font-mono" placeholder="urn:cts:greekLit:tlg0012.tlg001.perseus-grc2" />
+                <button class="btn join-item">Add</button>
+              </form>
+              <table class="table table-sm">
+                <tbody>
+                  <tr v-for="t in texts" :key="t.externalId">
+                    <td class="font-mono text-sm break-all">{{ t.externalId }}</td>
+                    <td class="text-right"><button class="btn btn-ghost btn-xs" @click="removeText(t)">Remove</button></td>
+                  </tr>
+                  <tr v-if="!texts.length"><td class="opacity-60">No texts.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Users -->
+      <div v-if="tab === 'users'" class="card bg-base-100 shadow-sm">
+        <div class="card-body">
+          <h2 class="card-title">Users <span class="badge">{{ users.length }}</span></h2>
+          <form class="join w-full" @submit.prevent="createUser">
+            <input v-model="newUser.displayName" class="input join-item w-full" placeholder="Display name" />
+            <input v-model="newUser.email" type="email" class="input join-item w-full" placeholder="Email (optional)" />
+            <button class="btn btn-primary join-item">Add</button>
+          </form>
+          <table class="table">
+            <thead><tr><th>Display name</th><th>Email</th><th></th></tr></thead>
+            <tbody>
+              <tr v-for="u in users" :key="u.id">
+                <td><input v-model="u.displayName" class="input input-sm w-full" /></td>
+                <td><input v-model="u.email" type="email" class="input input-sm w-full" /></td>
+                <td class="text-right whitespace-nowrap">
+                  <button class="btn btn-sm" @click="saveUser(u)">Save</button>
+                  <button class="btn btn-sm btn-ghost text-error" @click="removeUser(u)">Delete</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { createApp, onMounted, ref } from 'https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.esm-browser.prod.js';
+
+      // ms-projects URL; override with ?api=http://host:port
+      const api = new URLSearchParams(location.search).get('api') ?? 'http://localhost:6101';
+
+      createApp({
+        setup() {
+          const tab = ref('projects');
+          const error = ref('');
+          const roles = ['owner', 'editor', 'viewer'];
+          const projects = ref([]), corpora = ref([]), users = ref([]);
+          const project = ref(null), projectCorpora = ref([]), members = ref([]);
+          const corpus = ref(null), texts = ref([]);
+          const newProject = ref(''), newCorpus = ref(''), newText = ref(''), newUser = ref({ displayName: '', email: '' });
+          const corpusToLink = ref(''), memberToAdd = ref(''), roleToAdd = ref('viewer');
+
+          const call = async (method, path, body) => {
+            error.value = '';
+            const res = await fetch(api + path, {
+              method,
+              headers: body ? { 'content-type': 'application/json' } : {},
+              body: body ? JSON.stringify(body) : undefined,
+            });
+            if (res.status === 204) return null;
+            const data = await res.json().catch(() => null);
+            if (!res.ok) {
+              const issues = data?.issues?.map((i) => `${i.path.join('.')}: ${i.message}`).join(', ');
+              error.value = `${method} ${path} → ${res.status} ${issues || data?.message || ''}`;
+              throw new Error(error.value);
+            }
+            return data;
+          };
+          const items = async (path) => (await call('GET', `${path}?limit=1000`)).items;
+          const blankToNull = (s) => (s?.trim() ? s.trim() : null);
+          const userLabel = (u) => (u ? u.displayName || u.email || u.id : '?');
+
+          const loadAll = async () => {
+            [projects.value, corpora.value, users.value] = await Promise.all([items('/projects'), items('/corpora'), items('/users')]);
+          };
+
+          const openProject = async (p) => {
+            project.value = { ...p };
+            [projectCorpora.value, members.value] = await Promise.all([
+              items(`/projects/${p.id}/corpora`),
+              items(`/projects/${p.id}/members`),
+            ]);
+          };
+          const createProject = async () => {
+            const p = await call('POST', '/projects', { name: newProject.value });
+            newProject.value = '';
+            await loadAll();
+            await openProject(p);
+          };
+          const saveProject = async () => {
+            const { id, name, description } = project.value;
+            await call('PATCH', `/projects/${id}`, { name, description: blankToNull(description) });
+            await loadAll();
+          };
+          const removeProject = async () => {
+            if (!confirm(`Delete project "${project.value.name}"?`)) return;
+            await call('DELETE', `/projects/${project.value.id}`);
+            project.value = null;
+            await loadAll();
+          };
+          const linkCorpus = async () => {
+            await call('PUT', `/projects/${project.value.id}/corpora/${corpusToLink.value}`);
+            corpusToLink.value = '';
+            await openProject(project.value);
+          };
+          const unlinkCorpus = async (c) => {
+            await call('DELETE', `/projects/${project.value.id}/corpora/${c.id}`);
+            await openProject(project.value);
+          };
+          const putMember = async (userId, role) => {
+            await call('PUT', `/projects/${project.value.id}/members/${userId}`, { role });
+            memberToAdd.value = '';
+            await openProject(project.value);
+          };
+          const removeMember = async (m) => {
+            await call('DELETE', `/projects/${project.value.id}/members/${m.userId}`);
+            await openProject(project.value);
+          };
+
+          const openCorpus = async (c) => {
+            corpus.value = { ...c };
+            texts.value = await items(`/corpora/${c.id}/texts`);
+          };
+          const createCorpus = async () => {
+            const c = await call('POST', '/corpora', { name: newCorpus.value });
+            newCorpus.value = '';
+            await loadAll();
+            await openCorpus(c);
+          };
+          const saveCorpus = async () => {
+            const { id, name, description } = corpus.value;
+            await call('PATCH', `/corpora/${id}`, { name, description: blankToNull(description) });
+            await loadAll();
+          };
+          const removeCorpus = async () => {
+            if (!confirm(`Delete corpus "${corpus.value.name}" and its texts?`)) return;
+            await call('DELETE', `/corpora/${corpus.value.id}`);
+            corpus.value = null;
+            await loadAll();
+          };
+          const addText = async () => {
+            await call('POST', `/corpora/${corpus.value.id}/texts`, { externalId: newText.value.trim() });
+            newText.value = '';
+            await openCorpus(corpus.value);
+          };
+          const removeText = async (t) => {
+            await call('DELETE', `/corpora/${corpus.value.id}/texts/${encodeURIComponent(t.externalId)}`);
+            await openCorpus(corpus.value);
+          };
+
+          const createUser = async () => {
+            await call('POST', '/users', { displayName: blankToNull(newUser.value.displayName), email: blankToNull(newUser.value.email) });
+            newUser.value = { displayName: '', email: '' };
+            await loadAll();
+          };
+          const saveUser = async (u) => {
+            await call('PATCH', `/users/${u.id}`, { displayName: blankToNull(u.displayName), email: blankToNull(u.email) });
+            await loadAll();
+          };
+          const removeUser = async (u) => {
+            if (!confirm(`Delete user "${userLabel(u)}"?`)) return;
+            await call('DELETE', `/users/${u.id}`);
+            await loadAll();
+          };
+
+          onMounted(() => loadAll().catch(() => {}));
+
+          return {
+            api, tab, error, roles, projects, corpora, users, project, projectCorpora, members, corpus, texts,
+            newProject, newCorpus, newText, newUser, corpusToLink, memberToAdd, roleToAdd, userLabel,
+            openProject, createProject, saveProject, removeProject, linkCorpus, unlinkCorpus, putMember, removeMember,
+            openCorpus, createCorpus, saveCorpus, removeCorpus, addText, removeText, createUser, saveUser, removeUser,
+          };
+        },
+      }).mount('#app');
+    </script>
+  </body>
+</html>
