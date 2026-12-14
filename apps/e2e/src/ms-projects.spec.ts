@@ -3,9 +3,8 @@ import { expect, test } from '@playwright/test';
 
 import { EntityChangedEvent } from '@annophis/contracts';
 
-import { services } from './services';
-
-const api = services.find((s) => s.name === 'ms-projects')?.url ?? 'http://localhost:6101';
+// through the gateway (baseURL), the only entry point
+const api = '/ms-projects';
 const NATS_URL = process.env['NATS_URL'] ?? 'nats://localhost:6422';
 const urn = `urn:cts:greekLit:tlg0012.tlg001.e2e-${Date.now()}`;
 

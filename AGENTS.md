@@ -49,8 +49,9 @@ Use the `annophis-lib` skill to pick the right lib kind.
 
 ## Gateway
 
+- **The only entry point.** `/<svc>/*` is proxied to that service with the prefix stripped (`service-proxy.ts`), e.g. `GET /ms-projects/projects`. Clients never call a service directly; in production only the gateway is published. In dev the service ports stay open for debugging and the per-service contract tests.
 - `GET /health/services` gives the health of the whole stack (503 when any service is down or off the bus).
-- `/dev-ui/` (not when `NODE_ENV=production`): a throwaway test page for the ms-projects API, `apps/gateway/backend/dev-ui/index.html`. One HTML file with Vue, Tailwind and daisyUI from the CDN, no build step. It calls ms-projects directly (`?api=` overrides `http://localhost:6101`). Replace it with a real Vue app on 62xx when we need one.
+- `/dev-ui/` (not when `NODE_ENV=production`): a throwaway test page for the ms-projects API, `apps/gateway/backend/dev-ui/index.html`. One HTML file with Vue, Tailwind and daisyUI from the CDN, no build step. It calls ms-projects through the gateway (`/ms-projects`, `?api=` overrides it). Replace it with a real Vue app on 62xx when we need one.
 - The service list (name, port) lives in `apps/gateway/backend/src/services.ts`. URLs come from `ANNOPHIS_<SVC>_URL`, else `localhost:<port>`.
 
 ## Commands

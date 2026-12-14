@@ -1,0 +1,48 @@
+import { createServer } from 'node:http';
+import type { AddressInfo, Server } from 'node:net';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { forward } from './service-proxy';
+
+const listen = (server: Server) =>
+  new Promise<URL>((ok) => server.listen(0, '127.0.0.1', () => ok(new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}`))));
+
+describe('forward', () => {
+  // the "service": echoes method, path and body
+  const service = createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      res.writeHead(201, { 'content-type': 'application/json', 'x-from': 'service' });
+      res.end(JSON.stringify({ method: req.method, url: req.url, body }));
+    });
+  });
+  let gateway: Server;
+  let gatewayUrl: URL;
+
+  beforeAll(async () => {
+    const serviceUrl = await listen(service);
+    gateway = createServer(forward(serviceUrl, 'svc'));
+    gatewayUrl = await listen(gateway);
+  });
+  afterAll(() => {
+    service.close();
+    gateway.close();
+  });
+
+  it('streams method, path, body, status and headers through', async () => {
+    const res = await fetch(new URL('/projects?limit=5', gatewayUrl), { method: 'POST', body: '{"name":"p"}' });
+    expect(res.status).toBe(201);
+    expect(res.headers.get('x-from')).toBe('service');
+    expect(await res.json()).toEqual({ method: 'POST', url: '/projects?limit=5', body: '{"name":"p"}' });
+  });
+
+  it('answers 502 when the service is down', async () => {
+    const down = createServer(forward(new URL('http://127.0.0.1:1'), 'svc'));
+    const url = await listen(down);
+    const res = await fetch(new URL('/x', url));
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ message: 'svc is unreachable' });
+    down.close();
+  });
+});

@@ -197,8 +197,8 @@
     <script type="module">
       import { createApp, onMounted, ref } from 'https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.esm-browser.prod.js';
 
-      // ms-projects URL; override with ?api=http://host:port
-      const api = new URLSearchParams(location.search).get('api') ?? 'http://localhost:6101';
+      // ms-projects through the gateway that serves this page; override with ?api=<url>
+      const api = new URLSearchParams(location.search).get('api') ?? `${location.origin}/ms-projects`;
 
       createApp({
         setup() {

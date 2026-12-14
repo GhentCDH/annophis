@@ -7,13 +7,16 @@ import { resolve } from 'node:path';
 
 import { AppModule } from './app/app.module';
 import { mountServiceHealth } from './service-health';
+import { mountServiceProxy } from './service-proxy';
 
 const bootstrap = async () => {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // No body parser: the proxy streams request bodies to the services untouched.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   app.enableCors();
   const port = process.env.BACKEND_PORT || process.env.PORT || 3000;
 
   mountServiceHealth(app, port);
+  mountServiceProxy(app);
   // Test page for the services' APIs (no auth!): dev only. `nx serve` runs from apps/gateway/backend.
   if (process.env.NODE_ENV !== 'production') {
     app.useStaticAssets(resolve(process.cwd(), 'dev-ui'), { prefix: '/dev-ui/' });

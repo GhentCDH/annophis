@@ -6,7 +6,8 @@ Annophis is a set of small services. Each **owns its data** (its own Postgres sc
 
 ```mermaid
 flowchart TB
-  gw["gateway :6100<br/>/health/services"]
+  client([Client]) --> gw
+  gw["gateway :6100<br/>/#lt;svc#gt;/* proxy · /health/services"]
 
   subgraph svc[Services]
     projects["ms-projects :6101"]
@@ -21,14 +22,14 @@ flowchart TB
     nats{{"NATS JetStream :6422<br/>stream ANNOPHIS"}}
   end
 
-  gw -- "GET /health" --> svc
+  gw -- "/#lt;svc#gt;/* · GET /health" --> svc
   svc --> pg
   gw --> pg
   svc <-. events .-> nats
   gw <-. events .-> nats
 ```
 
-- **Gateway** reports the health of the whole stack on `GET /health/services`.
+- **Gateway** is the only entry point: it proxies `/<svc>/*` to each service and reports the health of the whole stack on `GET /health/services`.
 - **Services** are NestJS backends. Each has its own Postgres schema (`ms_projects`, …), publishes entity events and can subscribe to others (see [events.md](events.md)).
 - **ml-adapter** bridges to external ML models. The text services serve text collections.
 
