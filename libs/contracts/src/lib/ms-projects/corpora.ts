@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
-import { TextUrn } from '@annophis/domain-types';
-
 import { page } from '../common';
+
+/** The id of a text in a text service. Any non-empty string. */
+export const ExternalTextId = z.string().trim().min(1);
 
 /** ms-projects: `/corpora`. */
 
@@ -28,10 +29,10 @@ export type CreateCorpus = z.infer<typeof CreateCorpus>;
 export const UpdateCorpus = CreateCorpus.partial();
 export type UpdateCorpus = z.infer<typeof UpdateCorpus>;
 
-/** A text of a corpus: the URN of a text in a text service. Key: (corpusId, externalId). */
+/** A text of a corpus: the id of a text in a text service. Key: (corpusId, externalId). */
 export const CorpusText = z.object({
   corpusId: z.uuid(),
-  externalId: TextUrn,
+  externalId: ExternalTextId,
   createdAt: z.iso.datetime(),
 });
 export type CorpusText = z.infer<typeof CorpusText>;
@@ -39,5 +40,5 @@ export const CorpusTextPage = page(CorpusText);
 export type CorpusTextPage = z.infer<typeof CorpusTextPage>;
 
 /** POST /corpora/:id/texts */
-export const CreateCorpusText = z.strictObject({ externalId: TextUrn });
+export const CreateCorpusText = z.strictObject({ externalId: ExternalTextId });
 export type CreateCorpusText = z.infer<typeof CreateCorpusText>;

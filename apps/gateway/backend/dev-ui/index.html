@@ -151,7 +151,7 @@
             <div class="card-body">
               <h2 class="card-title">Texts <span class="badge">{{ texts.length }}</span></h2>
               <form class="join" @submit.prevent="addText">
-                <input v-model="newText" class="input join-item w-full font-mono" placeholder="urn:cts:greekLit:tlg0012.tlg001.perseus-grc2" />
+                <input v-model="newText" class="input join-item w-full font-mono" placeholder="Text id in the text service" />
                 <button class="btn join-item">Add</button>
               </form>
               <table class="table table-sm">

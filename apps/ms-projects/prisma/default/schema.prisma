@@ -47,7 +47,7 @@ model ProjectCorpus {
   @@map("project_corpus")
 }
 
-/// A text of a corpus: a reference (URN) to a text in a text service. One text can be in several corpora.
+/// A text of a corpus: the id of a text in a text service. One text can be in several corpora.
 model Text {
   corpusId   String   @map("corpus_id") @db.Uuid
   externalId String   @map("external_id")

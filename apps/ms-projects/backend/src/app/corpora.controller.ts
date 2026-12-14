@@ -1,7 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 
-import { CreateCorpus, CreateCorpusText, PageQuery, UpdateCorpus } from '@annophis/contracts';
-import { TextUrn } from '@annophis/domain-types';
+import { CreateCorpus, CreateCorpusText, ExternalTextId, PageQuery, UpdateCorpus } from '@annophis/contracts';
 import { ZodPipe } from '@annophis/service-kit';
 
 import { UuidPipe, orNotFound } from './http';
@@ -53,16 +52,16 @@ export class CorporaController {
     return { items, total };
   }
 
-  /** Adds a text (by URN) to the corpus. 409 when it is already in it. */
+  /** Adds a text (by its id in a text service) to the corpus. 409 when it is already in it. */
   @Post(':id/texts')
   addText(@Param('id', UuidPipe) corpusId: string, @Body(new ZodPipe(CreateCorpusText)) { externalId }: CreateCorpusText) {
     return this.db.text.create({ data: { corpusId, externalId } });
   }
 
-  /** `externalId` is the URL-encoded URN. */
+  /** `externalId` is URL-encoded. */
   @Delete(':id/texts/:externalId')
   @HttpCode(204)
-  async removeText(@Param('id', UuidPipe) corpusId: string, @Param('externalId', new ZodPipe(TextUrn)) externalId: string) {
+  async removeText(@Param('id', UuidPipe) corpusId: string, @Param('externalId', new ZodPipe(ExternalTextId)) externalId: string) {
     await this.db.text.delete({ where: { corpusId_externalId: { corpusId, externalId } } });
   }
 }
