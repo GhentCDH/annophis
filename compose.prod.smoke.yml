@@ -19,6 +19,4 @@ services:
   gateway-migrate: *after-postgres
   ms-projects-migrate: *after-postgres
   ms-annotation-migrate: *after-postgres
-  text-service-1-migrate: *after-postgres
-  text-service-2-migrate: *after-postgres
   ml-adapter-migrate: *after-postgres

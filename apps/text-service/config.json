@@ -1,0 +1,7 @@
+{
+  "host": "0.0.0.0",
+  "port": ":6110",
+  "cex_source": "",
+  "test_cex_source": "",
+  "txt_data": "/data/txt"
+}

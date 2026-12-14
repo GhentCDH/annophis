@@ -11,6 +11,6 @@ describe('serviceUrl', () => {
   });
 
   it('falls back to localhost:<port>', () => {
-    expect(serviceUrl({ name: 'text-service-1', port: 6110 })).toBe('http://localhost:6110');
+    expect(serviceUrl({ name: 'text-service', port: 6110 })).toBe('http://localhost:6110');
   });
 });

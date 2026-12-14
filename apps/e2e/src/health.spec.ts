@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { services } from './services';
+import { services, stackServiceNames } from './services';
 
 test.describe('service health', () => {
   for (const { name, url } of services) {
@@ -17,5 +17,5 @@ test('the gateway reports the whole stack healthy', async ({ request }) => {
   expect(res.status()).toBe(200);
   const body = await res.json();
   expect(body.status).toBe('ok');
-  expect(body.services).toHaveLength(services.length);
+  expect(body.services.map((s: { service: string }) => s.service).sort()).toEqual([...stackServiceNames].sort());
 });

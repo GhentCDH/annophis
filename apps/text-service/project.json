@@ -1,0 +1,13 @@
+{
+  "name": "text-service",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "// note": "The Go text service (GhentCDH/annophis-text-service) as a container; no Node code here.",
+  "tags": ["scope:backend", "type:app"],
+  "targets": {
+    "serve": {
+      "command": "docker compose up --build text-service",
+      "options": { "cwd": "{workspaceRoot}" }
+    }
+  }
+}

@@ -36,11 +36,11 @@ jobs:
 
       - name: Start all services
         run: |
-          # nx serve targets read apps/<svc>/.env
+          # nx serve targets read apps/<svc>/.env; text-service:serve builds and starts its container
           for d in apps/*/; do [ -f "$d.env.example" ] && cp "$d.env.example" "$d.env"; done
           nohup pnpm dev > dev.log 2>&1 &
-          for url in http://localhost:{6100,6101,6103,6110,6111,6120}/health; do
-            for i in $(seq 1 90); do curl -sf -o /dev/null "$url" && break; sleep 2; done
+          for url in http://localhost:{6100,6101,6103,6120}/health http://localhost:6110/texts; do
+            for i in $(seq 1 120); do curl -sf -o /dev/null "$url" && break; sleep 2; done
             curl -sf -o /dev/null "$url" || { echo "::error::$url not up"; tail -100 dev.log; exit 1; }
           done
 

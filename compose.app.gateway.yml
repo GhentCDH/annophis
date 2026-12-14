@@ -32,8 +32,7 @@ services:
       # service backends for /health/services
       - ANNOPHIS_MS_PROJECTS_URL=http://ms-projects-backend:6101
       - ANNOPHIS_MS_ANNOTATION_URL=http://ms-annotation-backend:6103
-      - ANNOPHIS_TEXT_SERVICE_1_URL=http://text-service-1-backend:6110
-      - ANNOPHIS_TEXT_SERVICE_2_URL=http://text-service-2-backend:6111
+      - ANNOPHIS_TEXT_SERVICE_URL=http://text-service:6110
       - ANNOPHIS_ML_ADAPTER_URL=http://ml-adapter-backend:6120
       - WATCHPACK_POLLING=true
       - IS_DOCKER=true

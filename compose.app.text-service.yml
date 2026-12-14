@@ -1,0 +1,16 @@
+networks:
+  annophis-net:
+    name: annophis-net
+
+services:
+  # The Go text service (read-only): serves apps/text-service/data as CTS URNs. Edits to the .txt files are picked
+  # up without a restart.
+  text-service:
+    build:
+      context: .
+      dockerfile: apps/text-service/Dockerfile.prod
+    ports:
+      - "6110:6110"
+    volumes:
+      - ./apps/text-service/data:/data:ro
+    networks: [annophis-net]

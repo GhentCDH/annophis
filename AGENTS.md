@@ -54,6 +54,13 @@ Use the `annophis-lib` skill to pick the right lib kind.
 - `/dev-ui/` (not when `NODE_ENV=production`): a throwaway test page for the ms-projects API, `apps/gateway/backend/dev-ui/index.html`. One HTML file with Vue, Tailwind and daisyUI from the CDN, no build step. It calls ms-projects through the gateway (`/ms-projects`, `?api=` overrides it). Replace it with a real Vue app on 62xx when we need one.
 - The service list (name, port) lives in `apps/gateway/backend/src/services.ts`. URLs come from `ANNOPHIS_<SVC>_URL`, else `localhost:<port>`.
 
+## Text service
+
+- `apps/text-service` runs the Go [annophis-text-service](https://github.com/GhentCDH/annophis-text-service) from a pinned GitHub release (`Dockerfile.prod`: version + sha256). No Node code. To upgrade, change `TEXT_SERVICE_VERSION` and both checksums (from the release's `checksums.txt`).
+- Read-only. Texts are `apps/text-service/data/txt/<namespace>/<work>.txt`, each non-empty line is `urn:cts:<namespace>:<work>.txtparsed:<line>`. Edits are picked up without a restart. CEX only works from a URL (`cex_source` in `config.json`).
+- Reached through the gateway: `/text-service/texts`, `/text-service/texts/{urn}`, …; its own API docs are on `:6110/docs`. It has no `/health` (the gateway and the Docker healthcheck use `/texts`; its `/healthz` only checks the CEX URL), no bus and no API-key check.
+- `pnpm dev` starts it with `docker compose up text-service` (nx target `text-service:serve`).
+
 ## Commands
 
 ```sh
@@ -114,8 +121,7 @@ Annophis owns fixed port ranges so it can run next to other local projects (whic
 | gateway        | 6100    |
 | ms-projects    | 6101    |
 | ms-annotation  | 6103    |
-| text-service-1 | 6110    |
-| text-service-2 | 6111    |
+| text-service   | 6110    |
 | ml-adapter     | 6120    |
 
 | Infra                       | Host port | Inside Docker                                        |
@@ -125,6 +131,6 @@ Annophis owns fixed port ranges so it can run next to other local projects (whic
 | NATS monitoring             | 6482      | `nats:8222`                                          |
 | Keycloak (realm `annophis`) | 6480      | `keycloak.localhost:6480` (same port inside and out) |
 
-The next free suffixes are `x02`, `x04`–`x09` for domain `ms-*` services, `x12`+ for text services and `x21`+ for adapters.
+The next free suffixes are `x02`, `x04`–`x09` for domain `ms-*` services, `x11`+ for text services and `x21`+ for adapters.
 
 Each service uses Postgres schema `<svc>` with `-` replaced by `_`, owned by a user of the same name (password `dev`). `docker/init-data/01-schemas.sql` creates them. Inside Docker, the compose files override `DATABASE_URL` and `NATS_URL` to use the `postgres` and `nats` hosts; `.env` uses `localhost` for `pnpm dev`.

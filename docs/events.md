@@ -53,7 +53,7 @@ Each event is wrapped in an envelope `{ id, type, source, time, subject, dataVer
 flowchart LR
   pub["publisher<br/>bus.publish(type, data)"] --> stream{{"stream ANNOPHIS<br/>annophis.>"}}
   stream --> c1["consumer ms-annotation--ms-projects_project_*"]
-  stream --> c2["consumer text-service-1--…"]
+  stream --> c2["consumer ml-adapter--…"]
   c1 --> h1["handler (idempotent)<br/>ack · or throw → nak → redelivery"]
 ```
 

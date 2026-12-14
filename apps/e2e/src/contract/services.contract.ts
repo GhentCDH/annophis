@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { HealthResponse, HelloResponse, ServicesHealthResponse } from '@annophis/contracts';
 
-import { apiKeyHeaders, services } from '../services';
+import { apiKeyHeaders, services, stackServiceNames } from '../services';
 
 /**
  * Provider contract tests: every running service must answer with payloads that parse against the schemas in
@@ -31,5 +31,5 @@ test('gateway GET /health/services matches ServicesHealthResponse', async ({ req
   const res = await request.get('/health/services');
   expect(res.status()).toBe(200);
   const body = ServicesHealthResponse.parse(await res.json());
-  expect(body.services.map((s) => s.service).sort()).toEqual(services.map((s) => s.name).sort());
+  expect(body.services.map((s) => s.service).sort()).toEqual([...stackServiceNames].sort());
 });

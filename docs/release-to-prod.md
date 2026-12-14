@@ -37,7 +37,7 @@ flowchart TB
     gw["task gateway<br/>image annophis-gateway :3000"]
     s1["task ms-projects"]
     s2["task ms-annotation"]
-    s4["task text-service-1 · text-service-2"]
+    s4["task text-service (Go)"]
     s5["task ml-adapter"]
     nats{{"task nats<br/>JetStream"}}
     mig["prestart tasks #lt;app#gt;-migrate<br/>image #lt;app#gt; with arg 'migrate'"]
@@ -66,7 +66,7 @@ A copy-ready draft lives in [`deploy/nomad/annophis/`](../deploy/nomad/annophis/
 `compose.prod.yml` runs exactly what Nomad will run: the 6 images, NATS, and the `<app>-migrate` one-shots, with only the gateway published. Postgres is external (`.env.prod`, see `.env.prod.example`). `compose.prod.smoke.yml` adds a throwaway Postgres for a self-contained test, and CI runs it on every PR that touches the apps (`docker-build.yml` → _Smoke test compose.prod.yml_):
 
 ```sh
-for a in gateway ms-projects ms-annotation text-service-1 text-service-2 ml-adapter; do
+for a in gateway ms-projects ms-annotation text-service ml-adapter; do
   docker build -f "apps/$a/Dockerfile.prod" -t "annophis-$a:test" .
 done
 ANNOPHIS_IMAGE_PREFIX= ANNOPHIS_VERSION=test ANNOPHIS_PORT=6199 ANNOPHIS_ENV_FILE=.env.prod.example \

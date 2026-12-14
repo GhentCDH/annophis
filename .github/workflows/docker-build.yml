@@ -39,8 +39,7 @@ jobs:
           - gateway
           - ms-projects
           - ms-annotation
-          - text-service-1
-          - text-service-2
+          - text-service
           - ml-adapter
 
     steps:
@@ -134,7 +133,7 @@ jobs:
         run: docker compose -p annophis-smoke -f compose.prod.yml -f compose.prod.smoke.yml --env-file .env.prod.example up -d --wait
 
       - name: Check health
-        run: curl -sf http://localhost:6100/health/services | tee /tmp/health.json | jq -e '.status == "ok" and (.services | length) == 6'
+        run: curl -sf http://localhost:6100/health/services | tee /tmp/health.json | jq -e '.status == "ok" and (.services | length) == 5'
 
       - name: Diagnose
         if: failure()

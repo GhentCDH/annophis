@@ -18,16 +18,12 @@ apps:
     port: 6103
     memory: 384
     image: nexus.ugent.be/docker-group-nomad-prd/ghentcdh/annophis-ms-annotation:0.1.0
-  - name: text-service-1
-    env: TEXT_SERVICE_1
+  - name: text-service
+    env: TEXT_SERVICE
+    external: true   # Go service: no database, no bus, no API key check, no migrate task
     port: 6110
     memory: 384
-    image: nexus.ugent.be/docker-group-nomad-prd/ghentcdh/annophis-text-service-1:0.1.0
-  - name: text-service-2
-    env: TEXT_SERVICE_2
-    port: 6111
-    memory: 384
-    image: nexus.ugent.be/docker-group-nomad-prd/ghentcdh/annophis-text-service-2:0.1.0
+    image: nexus.ugent.be/docker-group-nomad-prd/ghentcdh/annophis-text-service:0.1.0
   - name: ml-adapter
     env: ML_ADAPTER
     port: 6120

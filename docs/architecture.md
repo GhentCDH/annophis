@@ -12,8 +12,7 @@ flowchart TB
   subgraph svc[Services]
     projects["ms-projects :6101"]
     annotation["ms-annotation :6103"]
-    text1["text-service-1 :6110"]
-    text2["text-service-2 :6111"]
+    text1["text-service :6110<br/>Go, read-only"]
     ml["ml-adapter :6120"]
   end
 
@@ -31,7 +30,7 @@ flowchart TB
 
 - **Gateway** is the only entry point: it proxies `/<svc>/*` to each service and reports the health of the whole stack on `GET /health/services`.
 - **Services** are NestJS backends. Each has its own Postgres schema (`ms_projects`, …), publishes entity events and can subscribe to others (see [events.md](events.md)).
-- **ml-adapter** bridges to external ML models. The text services serve text collections.
+- **ml-adapter** bridges to external ML models. **text-service** is the Go [annophis-text-service](https://github.com/GhentCDH/annophis-text-service): it serves the texts (`.txt` and CEX) by CTS URN, read-only. It has no database, no bus and no API-key check; only the gateway reaches it.
 
 ## What every backend contains
 

@@ -42,7 +42,7 @@ job "[[ job_name ]]" {
     }
 
     # ---- migrations: one prestart task per app, before the apps start --------------------------------------
-    [%- for app in apps %]
+    [%- for app in apps if not app.external %]
     task "[[ app.name ]]-migrate" {
       lifecycle {
         hook    = "prestart"
@@ -73,6 +73,9 @@ job "[[ job_name ]]" {
     task "[[ app.name ]]" {
       [[ task_podman(image=app.image, memory=app.memory, ports=(["http"] if app.name == "gateway" else [])) ]]
 
+      [%- if app.external %]
+      # TODO (phase 1): mount the corpus over /data (CSI or host volume); the image only has sample texts.
+      [%- else %]
       template {
         destination = "local/env"
         env         = true
@@ -94,6 +97,7 @@ job "[[ job_name ]]" {
         {{ end }}
         EOH
       }
+      [%- endif %]
       [%- if app.name == "gateway" %]
 
       service {

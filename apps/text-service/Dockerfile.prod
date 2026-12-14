@@ -1,0 +1,32 @@
+# The Go text service (https://github.com/GhentCDH/annophis-text-service) from its pinned GitHub release.
+# Used in dev and production. Build context: workspace root.
+FROM docker.io/library/alpine:3.22
+
+ARG TEXT_SERVICE_VERSION=v0.6.2
+ARG SHA256_amd64=57b3194110a94b39caaf680806db3dd49c7fd73689704eb471c438aa2e071d56
+ARG SHA256_arm64=9511297c387c225cad7b00c63b5c14698920f76c96617361011ad19e08dfa5a4
+ARG TARGETARCH
+
+RUN apk add --no-cache ca-certificates curl \
+  && name="annophis-text-service_${TEXT_SERVICE_VERSION}_linux_${TARGETARCH}" \
+  && curl -fsSL -o /tmp/ts.tar.gz \
+     "https://github.com/GhentCDH/annophis-text-service/releases/download/${TEXT_SERVICE_VERSION}/${name}.tar.gz" \
+  && eval "sum=\$SHA256_${TARGETARCH}" \
+  && echo "${sum}  /tmp/ts.tar.gz" | sha256sum -c - \
+  && tar -xzf /tmp/ts.tar.gz -C /tmp \
+  && install -m 755 "/tmp/${name}/annophis-text-service" /usr/local/bin/annophis-text-service \
+  && rm -rf /tmp/ts.tar.gz "/tmp/${name}" \
+  && adduser -D -u 10001 appuser
+
+WORKDIR /app
+COPY apps/text-service/config.json /app/config.json
+# sample texts; production mounts the real corpus over /data
+COPY apps/text-service/data /data
+
+USER appuser
+ENV CONFIG=/app/config.json ORIGIN_ALLOWED=""
+EXPOSE 6110
+# /texts, not /healthz: /healthz only checks the (remote) CEX source and is 503 in txt-only mode
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
+  CMD curl -fsS -o /dev/null http://127.0.0.1:6110/texts || exit 1
+ENTRYPOINT ["/usr/local/bin/annophis-text-service"]
