@@ -70,15 +70,20 @@
                 </select>
                 <button class="btn join-item" :disabled="!corpusToLink">Link</button>
               </form>
-              <table class="table table-sm">
-                <tbody>
-                  <tr v-for="c in projectCorpora" :key="c.id">
-                    <td>{{ c.name }}</td>
-                    <td class="text-right"><button class="btn btn-ghost btn-xs" @click="unlinkCorpus(c)">Unlink</button></td>
-                  </tr>
-                  <tr v-if="!projectCorpora.length"><td class="opacity-60">No corpora linked.</td></tr>
-                </tbody>
-              </table>
+              <div v-for="c in projectCorpora" :key="c.id" class="border border-base-300 rounded-box p-3">
+                <div class="flex justify-between items-center">
+                  <span class="font-medium">{{ c.name }} <span class="badge badge-sm">{{ (corpusTexts[c.id] ?? []).length }} texts</span></span>
+                  <button class="btn btn-ghost btn-xs" @click="unlinkCorpus(c)">Unlink</button>
+                </div>
+                <ul class="mt-1">
+                  <li v-for="t in corpusTexts[c.id] ?? []" :key="t.externalId" class="flex justify-between items-center text-sm py-0.5">
+                    <span>{{ textLabel(t.externalId) }}</span>
+                    <button class="btn btn-link btn-xs" @click="readText(t.externalId)">Read</button>
+                  </li>
+                  <li v-if="!(corpusTexts[c.id] ?? []).length" class="text-sm opacity-60">No texts in this corpus.</li>
+                </ul>
+              </div>
+              <p v-if="!projectCorpora.length" class="opacity-60">No corpora linked.</p>
             </div>
           </div>
 
@@ -151,14 +156,25 @@
             <div class="card-body">
               <h2 class="card-title">Texts <span class="badge">{{ texts.length }}</span></h2>
               <form class="join" @submit.prevent="addText">
-                <input v-model="newText" class="input join-item w-full font-mono" placeholder="Text id in the text service" />
-                <button class="btn join-item">Add</button>
+                <select v-model="newText" class="select join-item w-full">
+                  <option disabled value="">{{ catalog.length ? 'Add a text from the text service…' : 'No texts in the text service' }}</option>
+                  <option v-for="e in catalog.filter((e) => !texts.some((t) => t.externalId === e.urn))" :key="e.urn" :value="e.urn">
+                    {{ e.groupName }} / {{ e.workTitle }}
+                  </option>
+                </select>
+                <button class="btn join-item" :disabled="!newText">Add</button>
               </form>
               <table class="table table-sm">
                 <tbody>
                   <tr v-for="t in texts" :key="t.externalId">
-                    <td class="font-mono text-sm break-all">{{ t.externalId }}</td>
-                    <td class="text-right"><button class="btn btn-ghost btn-xs" @click="removeText(t)">Remove</button></td>
+                    <td>
+                      {{ textLabel(t.externalId) }}
+                      <div class="font-mono text-xs opacity-50 break-all">{{ t.externalId }}</div>
+                    </td>
+                    <td class="text-right whitespace-nowrap">
+                      <button class="btn btn-link btn-xs" @click="readText(t.externalId)">Read</button>
+                      <button class="btn btn-ghost btn-xs" @click="removeText(t)">Remove</button>
+                    </td>
                   </tr>
                   <tr v-if="!texts.length"><td class="opacity-60">No texts.</td></tr>
                 </tbody>
@@ -192,13 +208,35 @@
           </table>
         </div>
       </div>
+
+      <!-- Text reader -->
+      <dialog class="modal" :open="!!reader">
+        <div v-if="reader" class="modal-box max-w-3xl">
+          <h3 class="text-lg font-semibold">{{ textLabel(reader.urn) }}</h3>
+          <code class="text-xs opacity-60 break-all">{{ reader.urn }}</code>
+          <div v-if="reader.loading" class="py-6 text-center"><span class="loading loading-spinner"></span></div>
+          <p v-else-if="reader.error" class="text-error py-4">{{ reader.error }}</p>
+          <table v-else class="table table-sm mt-3">
+            <tbody>
+              <tr v-for="n in reader.nodes" :key="n.urn[0]">
+                <td class="opacity-50 w-12 align-top">{{ n.urn[0].split(':').pop() }}</td>
+                <td class="text-base">{{ n.text[0] }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="modal-action"><button class="btn" @click="reader = null">Close</button></div>
+        </div>
+        <div class="modal-backdrop" @click="reader = null"></div>
+      </dialog>
     </div>
 
     <script type="module">
       import { createApp, onMounted, ref } from 'https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.esm-browser.prod.js';
 
-      // ms-projects through the gateway that serves this page; override with ?api=<url>
-      const api = new URLSearchParams(location.search).get('api') ?? `${location.origin}/ms-projects`;
+      // ms-projects and the text service through the gateway that serves this page; override with ?api= / ?texts=
+      const params = new URLSearchParams(location.search);
+      const api = params.get('api') ?? `${location.origin}/ms-projects`;
+      const textsApi = params.get('texts') ?? `${location.origin}/text-service`;
 
       createApp({
         setup() {
@@ -210,6 +248,8 @@
           const corpus = ref(null), texts = ref([]);
           const newProject = ref(''), newCorpus = ref(''), newText = ref(''), newUser = ref({ displayName: '', email: '' });
           const corpusToLink = ref(''), memberToAdd = ref(''), roleToAdd = ref('viewer');
+          // text service: catalog entries ({ urn, groupName, workTitle }), texts per corpus on the project page, reader
+          const catalog = ref([]), corpusTexts = ref({}), reader = ref(null);
 
           const call = async (method, path, body) => {
             error.value = '';
@@ -231,6 +271,32 @@
           const blankToNull = (s) => (s?.trim() ? s.trim() : null);
           const userLabel = (u) => (u ? u.displayName || u.email || u.id : '?');
 
+          const getText = async (path) => {
+            const res = await fetch(textsApi + path);
+            const data = await res.json().catch(() => null);
+            if (!res.ok || data?.status === 'Exception') throw new Error(data?.message || `${path} → ${res.status}`);
+            return data;
+          };
+          const textLabel = (urn) => {
+            const e = catalog.value.find((e) => e.urn === urn);
+            return e ? `${e.groupName} / ${e.workTitle}` : urn;
+          };
+          const loadCatalog = async () => {
+            try {
+              catalog.value = (await getText('/texts/catalog')).entries ?? [];
+            } catch (e) {
+              error.value = `text service: ${e.message}`;
+            }
+          };
+          const readText = async (urn) => {
+            reader.value = { urn, loading: true, nodes: [] };
+            try {
+              reader.value = { urn, nodes: (await getText(`/texts/${encodeURIComponent(urn)}`)).nodes ?? [] };
+            } catch (e) {
+              reader.value = { urn, error: e.message, nodes: [] };
+            }
+          };
+
           const loadAll = async () => {
             [projects.value, corpora.value, users.value] = await Promise.all([items('/projects'), items('/corpora'), items('/users')]);
           };
@@ -241,6 +307,8 @@
               items(`/projects/${p.id}/corpora`),
               items(`/projects/${p.id}/members`),
             ]);
+            const perCorpus = await Promise.all(projectCorpora.value.map(async (c) => [c.id, await items(`/corpora/${c.id}/texts`)]));
+            corpusTexts.value = Object.fromEntries(perCorpus);
           };
           const createProject = async () => {
             const p = await call('POST', '/projects', { name: newProject.value });
@@ -324,9 +392,10 @@
             await loadAll();
           };
 
-          onMounted(() => loadAll().catch(() => {}));
+          onMounted(() => Promise.all([loadAll(), loadCatalog()]).catch(() => {}));
 
           return {
+            catalog, corpusTexts, reader, textLabel, readText,
             api, tab, error, roles, projects, corpora, users, project, projectCorpora, members, corpus, texts,
             newProject, newCorpus, newText, newUser, corpusToLink, memberToAdd, roleToAdd, userLabel,
             openProject, createProject, saveProject, removeProject, linkCorpus, unlinkCorpus, putMember, removeMember,
