@@ -16,5 +16,5 @@ description: Write or run Annophis end-to-end tests (Playwright, apps/e2e) again
   - Use semantic locators (`getByRole`, `getByLabel`), not CSS or XPath.
   - Assert with web-first `expect(...)`. No `waitForTimeout`.
 - **Keep them independent.** Each test creates the data it needs and does not rely on order or on other tests' data.
-- `e2e` and `contract` are **not** part of `nx affected -t test`. CI runs them in `e2e.yml` against the running stack, together with `nx run events:integration` (EventBus against real NATS).
+- `e2e` and `contract` are **not** part of `nx affected -t test`. CI runs them in `e2e.yml` against the running stack without NATS, then starts NATS and runs `nx run events:integration` (EventBus against real NATS) last.
 - Projects: `contract` (`src/contract/*.contract.ts`), `setup` (Keycloak login), `chromium` (`*.spec.ts`).

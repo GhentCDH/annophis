@@ -13,7 +13,7 @@ datasource db {
   // url is provided by prisma/default/prisma.config.ts (Prisma 7 forbids `url` here)
 }
 
-/// A research project. Phase 0 demo resource for the admin UI and entity events.
+/// A research project. Phase 0 demo resource for the admin UI.
 model Project {
   id          String   @id @default(uuid()) @db.Uuid
   name        String
