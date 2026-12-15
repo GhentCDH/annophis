@@ -32,7 +32,8 @@
             <span class="badge" :class="s.status === 'ok' ? 'badge-success' : 'badge-error'">{{ s.status }}</span>
           </td>
           <td>
-            <span class="badge badge-outline" :class="s.bus ? 'badge-success' : 'badge-warning'">
+            <span v-if="s.bus === undefined" class="badge badge-outline">not used</span>
+            <span v-else class="badge badge-outline" :class="s.bus ? 'badge-success' : 'badge-warning'">
               {{ s.bus ? 'connected' : 'disconnected' }}
             </span>
           </td>

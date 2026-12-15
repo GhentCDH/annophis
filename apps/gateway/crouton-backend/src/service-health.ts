@@ -30,10 +30,10 @@ export type ServiceHealth = {
   error?: string;
 };
 
-/** Healthy only when every service answers `status: ok` and is connected to the bus. */
+/** Healthy when every service answers `status: ok`, none reports `bus: false` (a missing `bus` means no bus is used) and crouton has no errors. */
 export const aggregateHealth = (services: ServiceHealth[]) => {
   // crouton problems (DB unreachable, invalid resource.json) count as degraded too
-  const ok = services.every((s) => s.status === 'ok' && s.bus === true && s.crouton?.summary.ok !== false);
+  const ok = services.every((s) => s.status === 'ok' && s.bus !== false && s.crouton?.summary.ok !== false);
   return { status: ok ? 'ok' : 'degraded', services } as const;
 };
 
@@ -71,7 +71,7 @@ const probe = async (url: string, service: string): Promise<ServiceHealth> => {
 
 /**
  * GET /health/services (public): the gateway plus every service's /health and crouton status summary. 503 when
- * anything is down, off the bus or reports crouton errors, so compose / Nomad health checks see the whole stack, not just the gateway.
+ * anything is down, reports `bus: false` (bus used but disconnected) or reports crouton errors, so compose / Nomad health checks see the whole stack, not just the gateway.
  */
 export const mountServiceHealth = (app: INestApplication, port: number | string) => {
   app.use('/health/services', async (req: IncomingMessage, res: ServerResponse, next: (e?: unknown) => void) => {
