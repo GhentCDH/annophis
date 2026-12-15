@@ -66,17 +66,8 @@
       "@ms-corpora/generated-default-client/*": [
         "./generated/ms-corpora/default/client/*"
       ],
-      "@ms-annotation/generated-default-types": [
-        "./generated/ms-annotation/default/types/src"
-      ],
-      "@ms-annotation/generated-default-types/*": [
-        "./generated/ms-annotation/default/types/src/*"
-      ],
-      "@ms-annotation/generated-default-client": [
-        "./generated/ms-annotation/default/client"
-      ],
-      "@ms-annotation/generated-default-client/*": [
-        "./generated/ms-annotation/default/client/*"
+      "@ms-annotation/prisma": [
+        "./generated/ms-annotation/prisma/client.ts"
       ],
       "@ms-metadata/generated-default-types": [
         "./generated/ms-metadata/default/types/src"

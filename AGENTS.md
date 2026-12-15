@@ -21,6 +21,7 @@ compose.yml                `docker compose up` starts everything
 ```
 
 - An app goes in `apps/`. Shared logic goes in `libs/`. Generated code goes in `generated/`. There is nothing else.
+- **Exception: `apps/ms-annotation/` is not a crouton project.** It is a plain NestJS app in `backend/` (Nx project `ms-annotation-backend`, built with tsup + SWC), with hand-written SQL migrations in `prisma/migrations` and its Prisma client in `generated/ms-annotation/prisma`. It has no message bus yet. See `apps/ms-annotation/README.md` and `docs/annotation-storage/`.
 - Regenerate code with `pnpm crouton update resources --project apps/<svc>`. Add `--skip-pull` to run without a DB.
 
 ## Module boundaries (enforced by lint)
@@ -72,6 +73,8 @@ docker compose up
 pnpm nx run e2e:contract   # provider contract tests against the running stack
 pnpm nx e2e e2e            # Playwright browser flows, against the running stack
 pnpm nx run events:integration  # EventBus against real NATS
+pnpm nx run ms-annotation-backend:integration  # annotation storage against a throwaway Postgres (Testcontainers)
+pnpm nx run ms-annotation-backend:load-check   # relations load check (seeded Postgres, timings and query plans)
 ```
 
 ## MCP servers (`.mcp.json`)
@@ -100,8 +103,8 @@ Plain markdown; any agent can read them.
 
 | Lib | Tags | Holds |
 |---|---|---|
-| `@annophis/domain-types` | shared | Zod primitives: `TextUrn`, `TextSelector` (NFC code points), W3C `Annotation` |
-| `@annophis/contracts` | shared | REST DTOs and event schemas per service; the single source of truth |
+| `@annophis/domain-types` | shared | Zod primitives: `TextUrn`, `TextSelector` (NFC code points), `AbsoluteUri`, W3C `Annotation` |
+| `@annophis/contracts` | shared | REST DTOs and event schemas per service (incl. the `ms-annotation` API schemas); the single source of truth |
 | `@annophis/events` | backend | Opt-in toolbox, used by no service now: `EventBus` (NATS JetStream), `withEntityEvents()` and the outbox relay |
 | `@annophis/service-auth` | backend | `ServiceAuthGuard`, `InternalAdminGuard`, `@Public()` |
 | `@annophis/service-kit` | backend | `AnnophisServiceModule.forRoot(...)`: `/health`, `/hello`, global guard (no bus) |

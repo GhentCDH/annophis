@@ -6,14 +6,15 @@ networks:
 
 services:
   postgres:
-    image: postgres:17
+    image: postgres:18  # same major version as qas and production
     environment:
       POSTGRES_USER: annophis
       POSTGRES_PASSWORD: annophis
       POSTGRES_DB: annophis
     ports: ["6432:5432"]  # Annophis infra range 6400–6499 (see AGENTS.md)
     volumes:
-      - ./var/pgdata:/var/lib/postgresql/data
+      # Postgres 18 keeps its data in /var/lib/postgresql/18/docker: mount the parent (not …/data)
+      - ./var/pgdata:/var/lib/postgresql
       # one user + schema per service; runs only on an empty volume (rm -rf var/pgdata to re-run)
       - ./docker/init-data:/docker-entrypoint-initdb.d:ro
     healthcheck:

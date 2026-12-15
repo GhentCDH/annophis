@@ -1,0 +1,2 @@
+# Written by hand: migrations are plain SQL, applied with `prisma migrate deploy`.
+provider = "postgresql"

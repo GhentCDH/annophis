@@ -18,11 +18,14 @@ for (const { name, url } of services) {
       expect(body.bus).toBeUndefined();
     });
 
-    test('GET /hello (API key) matches HelloResponse', async ({ request }) => {
-      const res = await request.get(`${url}/hello`, { headers: { 'X-Api-Key': 'dev-key-gateway' } });
-      expect(res.status()).toBe(200);
-      expect(HelloResponse.parse(await res.json())).toMatchObject({ service: name, caller: { type: 'service' } });
-    });
+    // /hello comes from the platform service kit; ms-annotation isn't built on it and has no /hello.
+    if (name !== 'ms-annotation') {
+      test('GET /hello (API key) matches HelloResponse', async ({ request }) => {
+        const res = await request.get(`${url}/hello`, { headers: { 'X-Api-Key': 'dev-key-gateway' } });
+        expect(res.status()).toBe(200);
+        expect(HelloResponse.parse(await res.json())).toMatchObject({ service: name, caller: { type: 'service' } });
+      });
+    }
   });
 }
 

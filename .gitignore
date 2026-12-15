@@ -23,9 +23,7 @@ generated/ms-projects/*/types/*
 generated/ms-corpora/*/client/
 generated/ms-corpora/*/types/*
 !generated/ms-corpora/*/types/package.json
-generated/ms-annotation/*/client/
-generated/ms-annotation/*/types/*
-!generated/ms-annotation/*/types/package.json
+generated/ms-annotation/
 generated/ms-metadata/*/client/
 generated/ms-metadata/*/types/*
 !generated/ms-metadata/*/types/package.json
