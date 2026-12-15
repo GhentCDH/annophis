@@ -11,7 +11,7 @@ The toolbox is `@annophis/events` (`libs/events`): `EventBus`, `withEntityEvents
 
 - **Opt in:** provide both `{ provide: EVENTS_OPTIONS, useValue: { service: '<svc>' } }` (`EventsOptions` is `{ service: string; servers?: string }`; `servers` defaults to `NATS_URL`) and `EventBus` in the service's module. Set `NATS_URL` in its env, compose and Nomad config, and add `depends_on: nats` where it needs it.
   - **Limitation:** `EventBus` awaits `connect()` in `onModuleInit` without `waitOnFirstConnect`, so a service that provides it can't start while NATS is down. Storage phase 5 (#28) builds the opt-in wiring (start with NATS down, outbox drain) in the new CloudEvents library; `libs/events` isn't fixed for this.
-- **Health:** report `bus: true|false` in `/health` only once the service uses a bus; a missing `bus` counts as healthy.
+- **Health:** a missing `bus` counts as healthy. Reporting `bus: true|false` needs a hook in service-kit (`/health` is hard-coded in its `HealthController`, so a service can't add its own); phase 5 (#28) builds it.
 - **Publish:** `await bus.publish('<svc>.<entity>.<verb>', data, subjectId?)`.
   - Use past-tense verbs: `created`, `updated`, `deleted`.
   - The NATS subject becomes `annophis.<type>`. The envelope (`id`, `source`, `time`, `dataVersion`) is added for you.

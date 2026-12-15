@@ -44,8 +44,8 @@ RUN find /app/dist/apps/text-service-1/crouton-backend/resources -name '*.ts' \
         npx esbuild "$f" --outfile="${f%.ts}.js" --platform=node --format=cjs --target=node22; \
       done \
     && find /app/dist/apps/text-service-1/crouton-backend/resources -name '*.ts' -delete
-# Data sources import @annophis/* libs (tsconfig paths, not packages): bundle those in, keep npm packages and the
-# generated client (copied into node_modules below) external.
+# Bundle each data source so any @annophis/* lib it imports (tsconfig paths, not packages; none do today) is inlined,
+# and keep npm packages and the generated client (copied into node_modules below) external.
 RUN find apps/text-service-1/crouton-backend/src/app/data-sources -name 'index.ts' \
     | while read f; do \
         out="/app/dist/apps/text-service-1/crouton-backend/data-sources/${f#apps/text-service-1/crouton-backend/src/app/data-sources/}"; \

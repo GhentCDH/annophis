@@ -28,6 +28,8 @@ Storage phase 5 ([#28](https://github.com/GhentCDH/annophis/issues/28)) adds a s
 - **Envelope:** `{ id, type, source, time, subject, dataVersion, data }`. Schemas live in `@annophis/contracts`.
 - **Subscribing:** one durable consumer per service and filter. A handler that throws is NAKed and the message is redelivered, so handlers must be idempotent.
 
+Once a service opts in to the bus:
+
 ```ts
 await bus.subscribe('ms-projects.project.*', async (event) => {
   const e = EntityChangedEvent.parse(event); // validate with the contract
@@ -38,6 +40,9 @@ await bus.subscribe('ms-projects.project.*', async (event) => {
 `pnpm nx run events:integration` tests the `EventBus` against real NATS: delivery with the envelope, and redelivery after a handler throws. CI runs it last in the e2e workflow, after the rest of the stack has been tested without NATS.
 
 ## Watching the bus
+
+These apply once a service opts in to the bus.
+
 - Monitoring: http://localhost:6482
 - Live tail: `docker run --rm -it --network annophis-net natsio/nats-box nats sub -s nats://nats:4222 'annophis.>'`
 
