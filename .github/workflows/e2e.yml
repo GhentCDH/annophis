@@ -59,6 +59,7 @@ jobs:
 
       # NATS only starts now: the run above proves the stack works without it.
       - name: Event bus integration (real NATS)
+        if: ${{ !cancelled() }}
         run: |
           docker compose up -d --wait nats || { docker compose logs nats | tail -200; exit 1; }
           pnpm nx run events:integration
@@ -72,6 +73,8 @@ jobs:
           curl -s -o /dev/null -w "keycloak discovery: %{http_code}\n" http://keycloak.localhost:6480/realms/annophis/.well-known/openid-configuration || true
           echo "--- dev.log (tail)"
           tail -150 dev.log | sed 's/\x1b\[[0-9;]*m//g'
+          echo "--- nats logs (tail)"
+          docker compose logs nats | tail -100 || true
 
       - name: Upload report
         if: failure()
