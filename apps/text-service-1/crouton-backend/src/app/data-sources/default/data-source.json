@@ -7,8 +7,5 @@
   "generatedTypesImport": "@text-service-1/generated-default-types",
   "zodOutput": "../../generated/text-service-1/default/types/src",
   "clientOutput": "../../generated/text-service-1/default/client",
-  "prismaConfig": "prisma/default/prisma.config.ts",
-  "excludeTables": [
-    "outbox"
-  ]
+  "prismaConfig": "prisma/default/prisma.config.ts"
 }

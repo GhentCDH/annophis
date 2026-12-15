@@ -8,8 +8,6 @@
   "dependencies": {
     "@gateway/generated-default-types": "workspace:*",
     "@ghentcdh/crouton-api": "0.2.0-rc.4",
-    "@nats-io/jetstream": "^3.5.0",
-    "@nats-io/transport-node": "^3.5.0",
     "@nestjs/common": "^12.4.0",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.4.0",

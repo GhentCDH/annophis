@@ -7,8 +7,5 @@
   "generatedTypesImport": "@ms-metadata/generated-default-types",
   "zodOutput": "../../generated/ms-metadata/default/types/src",
   "clientOutput": "../../generated/ms-metadata/default/client",
-  "prismaConfig": "prisma/default/prisma.config.ts",
-  "excludeTables": [
-    "outbox"
-  ]
+  "prismaConfig": "prisma/default/prisma.config.ts"
 }

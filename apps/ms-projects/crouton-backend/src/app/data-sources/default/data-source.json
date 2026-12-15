@@ -7,8 +7,5 @@
   "generatedTypesImport": "@ms-projects/generated-default-types",
   "zodOutput": "../../generated/ms-projects/default/types/src",
   "clientOutput": "../../generated/ms-projects/default/client",
-  "prismaConfig": "prisma/default/prisma.config.ts",
-  "excludeTables": [
-    "outbox"
-  ]
+  "prismaConfig": "prisma/default/prisma.config.ts"
 }
