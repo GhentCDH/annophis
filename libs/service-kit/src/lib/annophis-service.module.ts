@@ -12,9 +12,9 @@ import type { DynamicModule } from '@nestjs/common';
 import { Public, ServiceAuthGuard } from '@annophis/service-auth';
 import type { Caller } from '@annophis/service-auth';
 
-export interface ServiceOptions {
+export type ServiceOptions = {
   service: string;
-}
+};
 
 const SERVICE_OPTIONS = Symbol('SERVICE_OPTIONS');
 

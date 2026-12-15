@@ -29,7 +29,9 @@ test.describe('status page', () => {
     await expect(page.getByTestId('overall-status')).toHaveText('All systems operational');
     const table = page.getByRole('table', { name: 'Service health' });
     for (const { name } of services) {
-      await expect(table.getByRole('row', { name: new RegExp(`^${name}\\b`) })).toBeVisible();
+      const row = table.getByRole('row', { name: new RegExp(`^${name}\\b`) });
+      await expect(row).toBeVisible();
+      await expect(row).toContainText('not used');
     }
   });
 
