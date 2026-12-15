@@ -7,8 +7,5 @@
   "generatedTypesImport": "@ms-corpora/generated-default-types",
   "zodOutput": "../../generated/ms-corpora/default/types/src",
   "clientOutput": "../../generated/ms-corpora/default/client",
-  "prismaConfig": "prisma/default/prisma.config.ts",
-  "excludeTables": [
-    "outbox"
-  ]
+  "prismaConfig": "prisma/default/prisma.config.ts"
 }

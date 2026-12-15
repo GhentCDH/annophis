@@ -44,7 +44,7 @@ Annophis only uses ports 6100–6499 (see the Ports section in [AGENTS.md](AGENT
 To run infra in Docker and the apps on the host (much lighter than 15 dev containers):
 
 ```sh
-docker compose up -d postgres nats keycloak
+docker compose up -d postgres keycloak
 for d in apps/*/; do [ -f "$d.env" ] || cp "$d.env.example" "$d.env"; done   # first time
 pnpm dev
 ```
@@ -76,7 +76,7 @@ One image per app (`apps/<app>/Dockerfile.prod`); the gateway image serves the U
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | every PR, push to main | lint, typecheck, test, build (crouton shared CI) |
-| `e2e.yml` | every PR, push to main | infra in Docker + all services via `pnpm dev`, then event-bus integration tests, provider contract tests and Playwright (`apps/e2e`); report uploaded on failure |
+| `e2e.yml` | every PR, push to main | infra in Docker + all services via `pnpm dev`, then provider contract tests and Playwright (`apps/e2e`) with NATS stopped, then `events:integration` against NATS; report uploaded on failure |
 | `docker-build.yml` | tag `v*`; PRs touching apps | tag: one multi-arch image per app to `ghcr.io/<owner>/annophis-<app>` plus a GitHub release. PR: build all images and smoke-test `compose.prod.yml` (health, UI, auth, login) |
 | `labeler.yml`, `pr-title.yml` | PRs | labels from branch/files/title; title must be a Conventional Commit |
 

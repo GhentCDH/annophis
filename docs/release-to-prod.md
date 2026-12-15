@@ -47,7 +47,6 @@ flowchart TB
   end
   lb --> gw
   gw -- "/#lt;svc#gt;/* (facade proxy)" --> s1 & s2 & s3 & s4 & s5
-  s1 & s2 & s3 & s4 & s5 & gw <-.-> nats
   job --> pg[("central Postgres<br/>db annophis, schema per service")]
   gw --> kc["auth.ghentcdh.ugent.be<br/>realm annophis"]
   vault[(Vault kv_nomad/ghentcdh/annophis)] -. env .-> job
@@ -87,7 +86,6 @@ Every task gets its env from Vault (`kv_nomad/ghentcdh/annophis`):
 | Key | Notes |
 |---|---|
 | `DATABASE_URL` per service | `postgresql://<svc_u>:…@<pg-host>:5432/annophis?schema=<svc_u>`. Use one Vault key per service, e.g. `MS_PROJECTS_DATABASE_URL`, mapped in that task's template. |
-| `NATS_URL` | `nats://{{ env "NOMAD_ADDR_nats" }}` |
 | `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID` | gateway only; `https://auth.ghentcdh.ugent.be`, `annophis` |
 | `KEYCLOAK_CLIENT_SECRET`, `KEYCLOAK_CALLBACK_URL`, `CROUTON_FRONTEND_URL` | gateway only; production URLs |
 | `CROUTON_AUTH_SECRET` | gateway only; verifies the crouton session and mints `X-Internal-Token` |
@@ -105,7 +103,7 @@ Every task gets its env from Vault (`kv_nomad/ghentcdh/annophis`):
 
 - The **admin UI is the gateway**, and the admin writes straight to the databases. It is protected by the Keycloak `admin` role at the gateway; services require that role in the `X-Internal-Token`. For `prd`, also decide whether to restrict the vhost to the UGent network or VPN, as other internal GhentCDH tools do.
 - Services, NATS and the migrate task have no load-balancer service, so they're only reachable inside the group.
-- Health: the Nomad service check calls the gateway's `GET /api/health/services`. It returns 200 only when the gateway and every service are up and connected to NATS, and 503 otherwise.
+- Health: the Nomad service check calls the gateway's `GET /api/health/services`. It returns 200 only when the gateway and every service are up, and 503 otherwise.
 
 ## TODO before the first deploy
 

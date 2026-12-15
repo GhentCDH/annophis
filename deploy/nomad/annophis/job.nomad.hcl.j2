@@ -22,6 +22,7 @@ job "[[ job_name ]]" {
     [[ network_block(network="private", ports={"http": {"to": 9000}}) ]]
 
     # ---- infrastructure inside the group ------------------------------------------------------------------
+    # not used by any service yet: used from storage phase 5 on
     task "nats" {
       driver = "podman"
       lifecycle {
@@ -79,7 +80,6 @@ job "[[ job_name ]]" {
         data        = <<EOH
         SERVICE_NAME=[[ app.name ]]
         BACKEND_PORT=[[ app.port ]]
-        NATS_URL=nats://127.0.0.1:4222
         ENVIRONMENT=[[ defs.environment ]]
         {{ with secret "kv_nomad/ghentcdh/annophis" }}
         DATABASE_URL={{ index .Data.data "[[ app.env ]]_DATABASE_URL" }}
@@ -119,7 +119,7 @@ job "[[ job_name ]]" {
         }
 
         check {
-          # 200 only when the gateway and every service are up and on the bus
+          # 200 only when the gateway and every service are up
           name                     = "Stack health"
           type                     = "http"
           port                     = "http"

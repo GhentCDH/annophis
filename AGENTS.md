@@ -43,7 +43,7 @@ Use the `annophis-lib` skill to pick the right lib kind.
 
 - **Service boundaries.** A service owns its Postgres schema (`?schema=<svc>`). It never reads another service's schema. Services talk to each other via REST or bus events only.
 - **Contracts are the single source of truth.** REST DTOs and event schemas (Zod) live in `libs/contracts/<svc>/`. Every schema has fixture payloads in a test.
-- **Admin writes go through Prisma.** Every write stores its event in the service's `outbox` table in the same transaction (`withEntityEvents` in `libs/events`), and the outbox relay publishes it. Controllers never publish entity events, and admin CRUD produces events too.
+- **The message bus is opt-in.** Every service may publish and listen on the bus; nothing is published implicitly; a service without the bus doesn't connect to NATS. No service uses the bus yet.
 - **The admin UIs are internal tools.** They sit behind Keycloak with the `admin` role and are never exposed publicly.
 - Code style: TypeScript strict, `type` over `interface`, arrow functions, `import type` for type-only imports.
 - Commit messages follow Conventional Commits.
@@ -57,8 +57,8 @@ Use the `annophis-lib` skill to pick the right lib kind.
   - `/<svc>/*` is reverse-proxied to that service with the prefix stripped. `Authorization` stays for the gateway's own crouton routes; a fresh `X-Internal-Token` (aud = the service, roles from the session) is attached for the service's admin and domain guards.
   - Each service sets `baseUrl: '/<svc>'` in `CroutonApiModule.forResourceDir`, so its CRUD/relation URIs carry the prefix.
   - The service list (name, sidebar title, port) lives in `apps/gateway/crouton-backend/src/services.ts`. URLs come from `ANNOPHIS_<SVC>_URL`, else `localhost:<port>`.
-  - `GET /health/services` gives the health of the whole stack (503 when any service is down or off the bus).
-- **Not public:** admin writes go straight to the database (events come from the Prisma extension, not controllers), so never expose the admin UIs publicly.
+  - `GET /health/services` gives the health of the whole stack (503 when any service is down or reports its bus as disconnected).
+- **Not public:** admin writes go straight to the database, so never expose the admin UIs publicly.
 - **Keycloak hostname:** set `KEYCLOAK_URL=http://keycloak.localhost:6480` on the gateway (the only service that talks to Keycloak). `*.localhost` is loopback for browsers and Node, and Keycloak has that network alias inside Docker, so the token issuer matches what the browser sees.
 
 ## Commands
@@ -92,7 +92,7 @@ Plain markdown; any agent can read them.
 | `annophis-add-service` | adding a new service under `apps/` |
 | `annophis-lib` | adding a shared lib under `libs/` |
 | `annophis-contract` | adding or changing a DTO or event schema |
-| `annophis-events` | publishing or subscribing to bus events |
+| `annophis-events` | publishing or subscribing to bus events (opt-in) |
 | `annophis-service-auth` | protecting endpoints, calling another service, debugging 401s |
 | `annophis-e2e` | Playwright tests in `apps/e2e` against the running stack |
 
@@ -102,10 +102,10 @@ Plain markdown; any agent can read them.
 |---|---|---|
 | `@annophis/domain-types` | shared | Zod primitives: `TextUrn`, `TextSelector` (NFC code points), W3C `Annotation` |
 | `@annophis/contracts` | shared | REST DTOs and event schemas per service; the single source of truth |
-| `@annophis/events` | backend | `EventBus` (NATS JetStream); `withEntityEvents()`, which writes every change's event to the transactional outbox; the outbox relay |
+| `@annophis/events` | backend | Opt-in toolbox, used by no service now: `EventBus` (NATS JetStream), `withEntityEvents()` and the outbox relay |
 | `@annophis/service-auth` | backend | `ServiceAuthGuard`, `InternalAdminGuard`, `@Public()` |
-| `@annophis/service-kit` | backend | `AnnophisServiceModule.forRoot(...)`: EventBus, `/health`, `/hello`, global guard |
-| `@annophis/testing` | backend | `createEventBusMock()` and other test helpers |
+| `@annophis/service-kit` | backend | `AnnophisServiceModule.forRoot(...)`: `/health`, `/hello`, global guard (no bus) |
+| `@annophis/testing` | backend | test helpers, including `createEventBusMock()` |
 
 ## Ports
 
@@ -137,7 +137,7 @@ Annophis owns fixed port ranges so it can run next to other local projects (whic
 
 The next free suffixes are `x05`–`x09` for domain `ms-*` services, `x12`+ for text services and `x21`+ for adapters.
 
-Each service uses Postgres schema `<svc>` with `-` replaced by `_`, owned by a user of the same name (password `dev`). `docker/init-data/01-schemas.sql` creates them. Inside Docker, the compose files override `DATABASE_URL` and `NATS_URL` to use the `postgres` and `nats` hosts; `.env` uses `localhost` for `pnpm dev`.
+Each service uses Postgres schema `<svc>` with `-` replaced by `_`, owned by a user of the same name (password `dev`). `docker/init-data/01-schemas.sql` creates them. Inside Docker, the compose files override `DATABASE_URL` to use the `postgres` host; `.env` uses `localhost` for `pnpm dev`.
 
 **Root agent files (GhentCDH/crouton#690).** `.claude/skills/crouton`, `.cursor/rules/crouton.mdc` and the crouton block below are written by crouton. They name *one* project's paths. For any service, read `apps/<svc>/crouton.json` for its resources and data-sources dirs.
 

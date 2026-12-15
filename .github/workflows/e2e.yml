@@ -23,10 +23,10 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
 
       # Infra in Docker; apps on the runner (one Nx process, much lighter than 15 dev containers).
-      - name: Start Postgres, NATS and Keycloak
+      - name: Start Postgres and Keycloak
         run: |
           echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
-          docker compose up -d --wait postgres nats keycloak || { docker compose logs postgres nats keycloak | tail -200; exit 1; }
+          docker compose up -d --wait postgres keycloak || { docker compose logs postgres keycloak | tail -200; exit 1; }
 
       - name: Install and generate
         run: |
@@ -49,9 +49,6 @@ jobs:
             curl -sf -o /dev/null "$url" || { echo "::error::$url not up"; tail -100 dev.log; exit 1; }
           done
 
-      - name: Event bus integration (real NATS)
-        run: pnpm nx run events:integration
-
       - name: Provider contract tests
         run: pnpm nx run e2e:contract
         env: { CI: 'true' }
@@ -59,6 +56,13 @@ jobs:
       - name: Playwright
         run: pnpm nx e2e e2e
         env: { CI: 'true' }
+
+      # NATS only starts now: the run above proves the stack works without it.
+      - name: Event bus integration (real NATS)
+        if: ${{ !cancelled() }}
+        run: |
+          docker compose up -d --wait nats || { docker compose logs nats | tail -200; exit 1; }
+          pnpm nx run events:integration
 
       - name: Diagnose
         if: failure()
@@ -69,6 +73,8 @@ jobs:
           curl -s -o /dev/null -w "keycloak discovery: %{http_code}\n" http://keycloak.localhost:6480/realms/annophis/.well-known/openid-configuration || true
           echo "--- dev.log (tail)"
           tail -150 dev.log | sed 's/\x1b\[[0-9;]*m//g'
+          echo "--- nats logs (tail)"
+          docker compose logs nats | tail -100 || true
 
       - name: Upload report
         if: failure()

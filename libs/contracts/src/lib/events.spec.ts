@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { HelloEvent } from './events';
+import { z } from 'zod';
+
+import { eventEnvelope } from './events';
 
 // Contract fixtures: every schema gets example payloads that must (not) parse.
 const valid = {
@@ -12,15 +14,17 @@ const valid = {
   data: { message: 'started' },
 };
 
-describe('HelloEvent', () => {
+const Envelope = eventEnvelope(z.object({ message: z.string() }));
+
+describe('eventEnvelope', () => {
   it('parses a valid event', () => {
-    expect(HelloEvent.parse(valid)).toEqual(valid);
+    expect(Envelope.parse(valid)).toEqual(valid);
   });
 
   it('defaults dataVersion to "1"', () => {
     const { dataVersion, ...rest } = valid;
     void dataVersion;
-    expect(HelloEvent.parse(rest).dataVersion).toBe('1');
+    expect(Envelope.parse(rest).dataVersion).toBe('1');
   });
 
   it.each([
@@ -28,6 +32,6 @@ describe('HelloEvent', () => {
     ['non-ISO time', { ...valid, time: 'yesterday' }],
     ['missing data.message', { ...valid, data: {} }],
   ])('rejects %s', (_, payload) => {
-    expect(HelloEvent.safeParse(payload).success).toBe(false);
+    expect(Envelope.safeParse(payload).success).toBe(false);
   });
 });

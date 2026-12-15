@@ -1,6 +1,6 @@
 # Architecture
 
-Annophis is a set of small services. Each **owns its data** (its own Postgres schema) and talks to the others only through **REST** or **events on the bus**. The **gateway** is the only entry point for browsers.
+Annophis is a set of small services. Each **owns its data** (its own Postgres schema) and talks to the others only through **REST**, or optionally **events on the bus** (opt-in, see [events.md](events.md)). The **gateway** is the only entry point for browsers.
 
 ## Overview
 
@@ -25,7 +25,7 @@ flowchart TB
 
   subgraph infra[Infra · Docker]
     pg[("Postgres :6432<br/>schema per service")]
-    nats{{"NATS JetStream :6422<br/>stream ANNOPHIS"}}
+    nats{{"NATS JetStream :6422<br/>opt-in, unused"}}
     kc["Keycloak :6480<br/>realm annophis"]
   end
 
@@ -36,13 +36,11 @@ flowchart TB
   bff --> kc
   svc --> pg
   bff --> pg
-  svc <-. events .-> nats
-  bff <-. events .-> nats
 ```
 
 - **Gateway UI** is the only frontend. It is the crouton admin for *all* services (see [admin-gateway.md](admin-gateway.md)).
 - **Gateway backend** logs users in with Keycloak, merges the service admins into one sidebar, and proxies `/<svc>/*` to the services.
-- **Services** are crouton/NestJS backends. Each has its own Postgres schema (`ms_projects`, …), publishes entity events and can subscribe to others (see [events.md](events.md)).
+- **Services** are crouton/NestJS backends. Each has its own Postgres schema (`ms_projects`, …), and may use the NATS bus if it needs to (no service does yet, see [events.md](events.md)).
 - **ml-adapter** bridges to external ML models. The text services serve text collections.
 
 ## What every backend contains
@@ -51,22 +49,20 @@ flowchart TB
 flowchart TB
   subgraph backend["apps/#lt;svc#gt;/crouton-backend"]
     crouton["CroutonApiModule<br/>resources → REST CRUD + admin schemas<br/>baseUrl '/#lt;svc#gt;'"]
-    kit["AnnophisServiceModule.forRoot()<br/>EventBus · /health · /hello"]
-    ds["data source<br/>withEntityEvents(PrismaClient, '#lt;svc#gt;')"]
+    kit["AnnophisServiceModule.forRoot()<br/>/health · /hello"]
+    ds["data source<br/>PrismaClient"]
     auth["InternalAdminGuard<br/>via CroutonApiModule security<br/>admin role required"]
   end
   crouton --> ds
-  ds -->|"writes → events"| kit
   ds --> pg[("Postgres schema #lt;svc#gt;")]
-  kit --> nats{{NATS}}
 ```
 
 | Piece | Where | Purpose |
 |---|---|---|
 | crouton resources | `crouton-backend/src/app/resources/*/resource.json` | REST CRUD + the admin UI definition, generated from Prisma |
 | admin guard | `app.module.ts` → `CroutonApiModule` `security` option | `InternalAdminGuard` verifies the gateway's `X-Internal-Token` and requires `admin` |
-| data source | `crouton-backend/src/app/data-sources/default/index.ts` | the Prisma client, wrapped with `withEntityEvents` |
-| service kit | `@annophis/service-kit` | event bus, `/health`, `/hello` |
+| data source | `crouton-backend/src/app/data-sources/default/index.ts` | the Prisma client |
+| service kit | `@annophis/service-kit` | `/health`, `/hello` (no bus) |
 | contracts | `@annophis/contracts` | Zod schemas for DTOs and events: the single source of truth |
 
 ## Repository layout
@@ -92,7 +88,7 @@ Module boundaries are enforced by lint: backend never imports frontend code, sha
 
 | Mode | Command | When |
 |---|---|---|
-| Infra in Docker, apps on the host | `docker compose up -d postgres nats keycloak` + `pnpm dev` | day-to-day development, and what CI's e2e does |
+| Infra in Docker, apps on the host | `docker compose up -d postgres keycloak` + `pnpm dev` (add `nats` only if you work on the bus) | day-to-day development, and what CI's e2e does |
 | Everything in Docker | `docker compose up` | a quick demo; heavy (one dev container per app) |
 
 Ports live in fixed ranges so Annophis runs next to other stacks: backends 61xx, UI 62xx, infra 64xx.
