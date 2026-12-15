@@ -14,7 +14,7 @@ export class HealthController {
     @Inject(ConfigService) private readonly config: ConfigService<Env, true>,
   ) {}
 
-  /** Platform health contract (HealthResponse without `bus`): the process is up. */
+  /** Platform health contract (`HealthResponse`; no `bus` field: the service has no bus yet): the process is up. */
   @Get()
   status() {
     return { service: this.config.get('SERVICE_NAME', { infer: true }), status: 'ok' as const };

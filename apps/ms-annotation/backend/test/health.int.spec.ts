@@ -18,7 +18,7 @@ describe('health and errors', () => {
   it('GET /health answers the platform health contract, without a bus', async () => {
     const res = await request(app.getHttpServer()).get('/health').expect(200);
     expect(res.body).toEqual({ service: 'ms-annotation', status: 'ok' });
-    expect(HealthResponse.omit({ bus: true }).parse(res.body)).toEqual(res.body);
+    expect(HealthResponse.parse(res.body)).toEqual(res.body);
   });
 
   it('GET /health/ready reports the database as up', async () => {
