@@ -62,7 +62,7 @@ flowchart TB
 | crouton resources | `crouton-backend/src/app/resources/*/resource.json` | REST CRUD + the admin UI definition, generated from Prisma |
 | admin guard | `app.module.ts` → `CroutonApiModule` `security` option | `InternalAdminGuard` verifies the gateway's `X-Internal-Token` and requires `admin` |
 | data source | `crouton-backend/src/app/data-sources/default/index.ts` | the Prisma client |
-| service kit | `@annophis/service-kit` `/health`, `/hello` (no bus) |
+| service kit | `@annophis/service-kit` | `/health`, `/hello` (no bus) |
 | contracts | `@annophis/contracts` | Zod schemas for DTOs and events: the single source of truth |
 
 ## Repository layout

@@ -8,7 +8,7 @@ Services never read each other's databases. They talk through **REST**, or throu
 
 - **The bus is opt-in.** No service uses it today. `AnnophisServiceModule` has no bus, and `GET /health` answers `{ service, status }` with no `bus` field.
 - **No automatic events.** A database write does not emit an event. A service that wants to announce something publishes it explicitly.
-- **NATS keeps running** in the dev and prod stacks, but services don't need it to start. The gateway counts a service as degraded only when its `/health` reports `bus: false`; a missing `bus` is healthy, and the status page shows "not used".
+- **NATS keeps running** in the dev and prod stacks, but services don't need it to start. For the gateway, a missing `bus` is healthy and the status page shows "not used"; `bus: false` makes a service degraded, as do a non-ok status and crouton errors.
 
 ## What exists: `libs/events`
 
