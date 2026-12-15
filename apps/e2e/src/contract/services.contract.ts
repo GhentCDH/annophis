@@ -13,7 +13,9 @@ for (const { name, url } of services) {
     test('GET /health matches HealthResponse', async ({ request }) => {
       const res = await request.get(`${url}/health`);
       expect(res.status()).toBe(200);
-      expect(HealthResponse.parse(await res.json())).toMatchObject({ service: name, bus: true });
+      const body = HealthResponse.parse(await res.json());
+      expect(body).toMatchObject({ service: name });
+      expect(body.bus).toBeUndefined();
     });
 
     test('GET /hello (API key) matches HelloResponse', async ({ request }) => {
