@@ -9,7 +9,8 @@ import { z } from 'zod';
 export const HealthResponse = z.object({
   service: z.string().min(1),
   status: z.literal('ok'),
-  bus: z.boolean(),
+  /** Only a service that uses the message bus reports it. */
+  bus: z.boolean().optional(),
 });
 export type HealthResponse = z.infer<typeof HealthResponse>;
 
@@ -29,7 +30,6 @@ export type Caller = z.infer<typeof Caller>;
 
 /** GET /hello (ServiceAuthGuard): the skeleton's sample domain route. */
 export const HelloResponse = z.object({
-  sent: z.literal(true),
   service: z.string().min(1),
   caller: Caller.nullable(),
 });

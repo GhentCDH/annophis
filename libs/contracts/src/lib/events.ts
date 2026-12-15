@@ -11,6 +11,3 @@ export const eventEnvelope = <T extends z.ZodType>(data: T) =>
     dataVersion: z.string().default('1'),
     data,
   });
-
-export const HelloEvent = eventEnvelope(z.object({ message: z.string() }));
-export type HelloEvent = z.infer<typeof HelloEvent>;
