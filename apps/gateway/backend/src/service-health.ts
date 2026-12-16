@@ -5,32 +5,39 @@ import type { ServiceHealth, ServicesHealthResponse } from '@annophis/contracts'
 
 import { services, serviceUrl } from './services';
 
-/** Healthy only when every service is up, and every service that uses the bus is connected to it. */
+/**
+ * Healthy when every service answers `status: ok` and none reports `bus: false`. A missing `bus` means the service
+ * does not use the bus, which is healthy.
+ */
 export const aggregateHealth = (all: ServiceHealth[]): ServicesHealthResponse => ({
   status: all.every((s) => s.status === 'ok' && s.bus !== false) ? 'ok' : 'degraded',
   services: all,
 });
 
-type Probe = { name: string; url: string; health: string; bus: boolean };
+type Probe = { name: string; url: string; health: string; contract: boolean };
 
 /**
- * A bus service must answer `{ status: 'ok', bus }` (service-kit's /health); for any other service a 2xx is enough.
- * A bus service that does not report `bus` counts as off the bus.
+ * A `contract` service must answer `{ status: 'ok' }` and its `bus` is passed on as reported;
+ * for any other service a 2xx is enough.
  */
-export const probe = async ({ name, url, health, bus }: Probe): Promise<ServiceHealth> => {
+export const probe = async ({ name, url, health, contract }: Probe): Promise<ServiceHealth> => {
   try {
     const res = await fetch(`${url}${health}`, { signal: AbortSignal.timeout(2000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    if (!bus) return { service: name, status: 'ok' };
+    if (!contract) return { service: name, status: 'ok' };
     const body = (await res.json()) as { status?: string; bus?: boolean };
-    return { service: name, status: body.status === 'ok' ? 'ok' : 'down', bus: body.bus === true };
+    return {
+      service: name,
+      status: body.status === 'ok' ? 'ok' : 'down',
+      ...(typeof body.bus === 'boolean' ? { bus: body.bus } : {}),
+    };
   } catch (e) {
     return { service: name, status: 'down', error: e instanceof Error ? e.message : String(e) };
   }
 };
 
 /**
- * GET /health/services: the gateway plus every service. 503 when anything is down or off the bus,
+ * GET /health/services: the gateway plus every service. 503 when anything is down or reports `bus: false`,
  * so compose and Nomad health checks see the whole stack, not just the gateway.
  */
 export const mountServiceHealth = (app: INestApplication, port: number | string) => {
@@ -38,7 +45,7 @@ export const mountServiceHealth = (app: INestApplication, port: number | string)
     if (req.method !== 'GET') return next();
     const result = aggregateHealth(
       await Promise.all([
-        probe({ name: 'gateway', url: `http://127.0.0.1:${port}`, health: '/health', bus: true }),
+        probe({ name: 'gateway', url: `http://127.0.0.1:${port}`, health: '/health', contract: true }),
         ...services.map((s) => probe({ ...s, url: serviceUrl(s) })),
       ]),
     );

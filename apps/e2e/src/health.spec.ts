@@ -4,10 +4,10 @@ import { services, stackServiceNames } from './services';
 
 test.describe('service health', () => {
   for (const { name, url } of services) {
-    test(`${name} is up and connected to the bus`, async ({ request }) => {
+    test(`${name} is up`, async ({ request }) => {
       const res = await request.get(`${url}/health`);
       expect(res.ok()).toBe(true);
-      expect(await res.json()).toEqual({ service: name, status: 'ok', bus: true });
+      expect(await res.json()).toEqual({ service: name, status: 'ok' });
     });
   }
 });

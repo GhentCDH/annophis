@@ -5,7 +5,8 @@ How the phase-0 skeleton fits together. Diagrams are [Mermaid](https://mermaid.j
 | Doc | What it explains |
 |---|---|
 | [architecture.md](architecture.md) | The big picture: services, gateway, infra, repo layout |
-| [events.md](events.md) | The event bus: entity events from Prisma, NATS JetStream, subscribers |
+| [events.md](events.md) | The opt-in message bus and the `libs/events` toolbox |
 | [release-to-prod.md](release-to-prod.md) | From git tag to Nomad: images, environments, secrets, migrations, rollback (proposal) |
+| [annotation-storage/](annotation-storage/annotation-storage-design.md) | Annotation storage service (`ms-annotation`): design, decision log and plans |
 
 Working on the code? Start with [AGENTS.md](../AGENTS.md): rules, ports, commands and skills.

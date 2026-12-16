@@ -2,9 +2,9 @@
 
 Copy-ready job for [`nomad-jobs-ns-ghentcdh`](https://github.ugent.be/containers/nomad-jobs-ns-ghentcdh): copy this folder to `annophis/` there. It follows the conventions of `new_polities`, `mela` and `keycloak` in that repo. The strategy is in [docs/release-to-prod.md](../../../docs/release-to-prod.md).
 
-- `job.nomad.hcl.j2`: one group, one task per app plus a NATS sidecar and one migrate prestart task per app. Only the gateway is published (:3000 → `nomad-lb` vhost); its health check is `/health/services`.
+- `job.nomad.hcl.j2`: one group, one task per app plus a NATS sidecar (no service uses it yet) and one migrate prestart task per app. Only the gateway is published (:3000 → `nomad-lb` vhost); its health check is `/health/services`.
 - `<env>.vars.yaml`: the version, domain and image per app. Deploy a release by bumping the image tags.
-- Secrets live in Vault `kv_nomad/ghentcdh/annophis`, with the same keys as `.env.prod.example`: `<APP>_DATABASE_URL` and `<APP>_API_KEY` for every app, plus `SERVICE_API_KEYS`.
+- Secrets live in Vault `kv_nomad/ghentcdh/annophis`, with the same keys as `.env.prod.example`: `<APP>_DATABASE_URL` and `<APP>_API_KEY` for every app, plus `SERVICE_API_KEYS` and `INTERNAL_JWT_SECRET`.
 
 **Not verified against the cluster yet.** Before the first deploy, check:
 - the `base/task.j2` and `base/network.j2` macro arguments;

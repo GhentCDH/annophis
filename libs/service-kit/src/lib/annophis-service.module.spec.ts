@@ -49,6 +49,21 @@ describe('AnnophisServiceModule (no message bus)', () => {
     expect(await res.json()).toEqual({ service: 'svc-test', caller: null });
   });
 
+  it('GET /hello without credentials is a 401 problem document', async () => {
+    vi.stubEnv('SERVICE_AUTH', 'on');
+    const res = await fetch(`${url}/hello`);
+    expect(res.status).toBe(401);
+    expect(res.headers.get('content-type')).toMatch(/^application\/problem\+json/);
+    expect(await res.json()).toMatchObject({ type: 'about:blank', status: 401, instance: '/hello' });
+  });
+
+  it('GET /hello with an API key echoes a service caller', async () => {
+    vi.stubEnv('SERVICE_AUTH', 'on');
+    vi.stubEnv('SERVICE_API_KEYS', 'k1');
+    const res = await fetch(`${url}/hello`, { headers: { 'x-api-key': 'k1' } });
+    expect(await res.json()).toEqual({ service: 'svc-test', caller: { type: 'service' } });
+  });
+
   it('forRoot() without a service name throws', () => {
     vi.stubEnv('SERVICE_NAME', '');
     expect(() => AnnophisServiceModule.forRoot()).toThrow(/SERVICE_NAME/);

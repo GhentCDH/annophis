@@ -23,15 +23,19 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
 
       # Infra in Docker; apps on the runner (one Nx process, much lighter than 15 dev containers).
-      - name: Start Postgres and NATS
-        run: docker compose up -d --wait postgres nats || { docker compose logs postgres nats | tail -200; exit 1; }
+      # No NATS: the stack must work without the bus. It only starts for the events integration test at the end.
+      - name: Start Postgres
+        run: docker compose up -d --wait postgres || { docker compose logs postgres | tail -200; exit 1; }
 
       - name: Install and migrate
         run: |
           pnpm install --frozen-lockfile
-          for p in apps/*/prisma; do
-            (cd "$(dirname "$p")" && set -a && . ./.env.example && set +a && pnpm exec prisma migrate deploy --config prisma/default/prisma.config.ts)
+          for p in apps/*/prisma/default; do
+            d=${p%/prisma/default}
+            (cd "$d" && set -a && . ./.env.example && set +a && pnpm exec prisma migrate deploy --config prisma/default/prisma.config.ts)
           done
+          # ms-annotation keeps its SQL migrations in apps/ms-annotation/prisma
+          (cd apps/ms-annotation && set -a && . ./.env.example && set +a && pnpm exec prisma migrate deploy --config prisma/prisma.config.ts)
           pnpm exec playwright install --with-deps chromium
 
       - name: Start all services
@@ -44,8 +48,8 @@ jobs:
             curl -sf -o /dev/null "$url" || { echo "::error::$url not up"; tail -100 dev.log; exit 1; }
           done
 
-      - name: Event bus integration (real NATS)
-        run: pnpm nx run events:integration
+      - name: Annotation storage integration (Testcontainers)
+        run: pnpm nx run ms-annotation-backend:integration
 
       - name: Provider contract tests
         run: pnpm nx run e2e:contract
@@ -54,6 +58,13 @@ jobs:
       - name: Playwright
         run: pnpm nx e2e e2e
         env: { CI: 'true' }
+
+      # NATS only starts now: the run above proves the stack works without it.
+      - name: Event bus integration (real NATS)
+        if: ${{ !cancelled() }}
+        run: |
+          docker compose up -d --wait nats || { docker compose logs nats | tail -200; exit 1; }
+          pnpm nx run events:integration
 
       - name: Diagnose
         if: failure()

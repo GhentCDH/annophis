@@ -12,8 +12,8 @@ services:
       - { path: apps/ms-annotation/.env, required: false }  # local overrides
     ports:
       - "${BACKEND_PORT:-6103}:${BACKEND_PORT:-6103}"
-    # nx serve needs apps/ms-annotation/.env (created from .env.example on first start). Not a crouton app:
-    # apply the SQL migrations, then serve (serve generates the git-ignored Prisma client first). No NATS.
+    # nx serve needs apps/ms-annotation/.env (created from .env.example on first start).
+    # Apply the SQL migrations, then serve (serve generates the git-ignored Prisma client first). No NATS.
     command: sh -c "[ -f apps/ms-annotation/.env ] || cp apps/ms-annotation/.env.example apps/ms-annotation/.env; pnpm exec nx run ms-annotation-backend:db-deploy; pnpm exec nx run ms-annotation-backend:serve"
     depends_on:
       postgres: { condition: service_healthy }

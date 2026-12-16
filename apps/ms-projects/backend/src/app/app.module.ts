@@ -12,7 +12,7 @@ import { UsersController } from './users.controller';
   controllers: [ProjectsController, CorporaController, UsersController],
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env.local', '.env'] }),
-    // after ConfigModule: needs SERVICE_NAME; adds EventBus, OutboxRelay, /health and /hello
+    // after ConfigModule: needs SERVICE_NAME; adds /health, /hello, service auth and problem details
     AnnophisServiceModule.forRoot(),
   ],
   providers: [{ provide: PRISMA, useValue: prisma }],

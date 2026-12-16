@@ -17,9 +17,8 @@ services:
     command: sh -c "[ -f apps/gateway/.env ] || cp apps/gateway/.env.example apps/gateway/.env; (cd apps/gateway && pnpm exec prisma migrate deploy --config prisma/default/prisma.config.ts); pnpm exec nx run gateway-backend:serve"
     depends_on:
       postgres: { condition: service_healthy }
-      nats: { condition: service_healthy }
     healthcheck:
-      # healthy = gateway + every service up and on the bus (GET /health/services)
+      # healthy = gateway + every service up (GET /health/services)
       test: ["CMD-SHELL", "wget -qO- http://localhost:$${BACKEND_PORT:-6100}/health/services >/dev/null || exit 1"]
       interval: 15s
       timeout: 5s
@@ -28,8 +27,7 @@ services:
       - NX_COMMAND=gateway-backend:serve
       # .env points at localhost for `pnpm dev`; inside the network use service hostnames
       - DATABASE_URL=postgresql://gateway:dev@postgres:5432/annophis?schema=gateway
-      - NATS_URL=nats://nats:4222
-      # service backends for /health/services
+      # service backends for /health/services and the proxy
       - ANNOPHIS_MS_PROJECTS_URL=http://ms-projects-backend:6101
       - ANNOPHIS_MS_ANNOTATION_URL=http://ms-annotation-backend:6103
       - ANNOPHIS_TEXT_SERVICE_URL=http://text-service:6110

@@ -38,13 +38,13 @@ Annophis only uses ports 6100–6499 (see the Ports section in [AGENTS.md](AGENT
 | API docs (Swagger) | http://localhost:61xx/docs (each backend) |
 | Service backends | http://localhost:6100 (gateway), 6101/6103 (`ms-*`), 6110 (text service, read-only), 6120 (ml-adapter) |
 | Keycloak | http://localhost:6480 (console `admin`/`admin`; realm `annophis`). Not used by the apps yet. |
-| NATS monitoring | http://localhost:6482 |
+| NATS monitoring | http://localhost:6482 (no service uses the bus yet) |
 | Postgres | `localhost:6432`, database `annophis`, one schema + user per service (password `dev`) |
 
 To run infra in Docker and the apps on the host (much lighter than one dev container per app):
 
 ```sh
-docker compose up -d postgres nats
+docker compose up -d postgres
 for d in apps/*/; do [ -f "$d.env" ] || cp "$d.env.example" "$d.env"; done   # first time
 pnpm dev
 ```
@@ -55,7 +55,7 @@ The dev containers keep the pnpm store inside their `node_modules` volume, so a 
 
 Postgres reads its init files only on an empty volume. To reset: `docker compose down && rm -rf var`.
 
-Services only accept calls with a service API key (`X-Api-Key`, see the `annophis-service-auth` skill); clients go through the gateway, which adds its key. There is no user login yet: never expose the gateway publicly.
+Services only accept calls with a service API key (`X-Api-Key`) or the gateway's internal user token (`X-Internal-Token`), see the `annophis-service-auth` skill; clients go through the gateway, which adds its key. Errors are RFC 9457 problem documents. There is no user login yet: never expose the gateway publicly.
 
 ### Production images
 
@@ -66,7 +66,7 @@ One image per app (`apps/<app>/Dockerfile.prod`). `compose.prod.yml` runs the pr
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | every PR, push to main | lint, typecheck, test, build |
-| `e2e.yml` | every PR, push to main | infra in Docker + all services via `pnpm dev`, then event-bus integration tests, provider contract tests and Playwright API tests (`apps/e2e`); report uploaded on failure |
+| `e2e.yml` | every PR, push to main | Postgres in Docker (no NATS) + all services via `pnpm dev`, then the annotation storage integration tests, provider contract tests and Playwright API tests (`apps/e2e`); then NATS starts for the event-bus integration tests; report uploaded on failure |
 | `docker-build.yml` | tag `v*`; PRs touching apps | tag: one multi-arch image per app to `ghcr.io/<owner>/annophis-<app>` plus a GitHub release. PR: build all images and smoke-test `compose.prod.yml` (stack health) |
 | `labeler.yml`, `pr-title.yml` | PRs | labels from branch/files/title; title must be a Conventional Commit |
 

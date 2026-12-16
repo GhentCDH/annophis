@@ -1,11 +1,7 @@
-import { connect } from '@nats-io/transport-node';
 import { expect, test } from '@playwright/test';
-
-import { EntityChangedEvent } from '@annophis/contracts';
 
 // through the gateway (baseURL), the only entry point
 const api = '/ms-projects';
-const NATS_URL = process.env['NATS_URL'] ?? 'nats://localhost:6422';
 const urn = `urn:cts:greekLit:tlg0012.tlg001.e2e-${Date.now()}`;
 
 test('projects, corpora, texts, users and members', async ({ request }) => {
@@ -36,10 +32,23 @@ test('projects, corpora, texts, users and members', async ({ request }) => {
   }
 });
 
-test('errors: 400 on bad input, 404 when missing, 422 on an unknown reference', async ({ request }) => {
+test('errors are problem documents: 422 bad body, 400 bad parameter, 404 missing, 422 unknown reference', async ({
+  request,
+}) => {
   const missing = '00000000-0000-4000-8000-000000000000';
-  expect((await request.post(`${api}/projects`, { data: { name: '' } })).status()).toBe(400);
-  expect((await request.get(`${api}/projects/not-a-uuid`)).status()).toBe(400);
+
+  const badBody = await request.post(`${api}/projects`, { data: { name: '' } });
+  expect(badBody.status()).toBe(422);
+  expect(badBody.headers()['content-type']).toMatch(/^application\/problem\+json/);
+  expect(await badBody.json()).toMatchObject({
+    type: 'urn:annophis:problem:validation-failed',
+    errors: [{ pointer: '/name' }],
+  });
+
+  const badParam = await request.get(`${api}/projects/not-a-uuid`);
+  expect(badParam.status()).toBe(400);
+  expect(await badParam.json()).toMatchObject({ type: 'urn:annophis:problem:invalid-parameters' });
+
   expect((await request.get(`${api}/projects/${missing}`)).status()).toBe(404);
   expect((await request.delete(`${api}/corpora/${missing}`)).status()).toBe(404);
 
@@ -48,29 +57,5 @@ test('errors: 400 on bad input, 404 when missing, 422 on an unknown reference', 
     expect((await request.put(`${api}/projects/${project.id}/corpora/${missing}`)).status()).toBe(422);
   } finally {
     await request.delete(`${api}/projects/${project.id}`);
-  }
-});
-
-test('a write emits an entity event on the bus', async ({ request }) => {
-  const nc = await connect({ servers: NATS_URL });
-  try {
-    const name = `e2e-event ${Date.now()}`;
-    const sub = nc.subscribe('annophis.ms-projects.project.created', { timeout: 10_000 });
-    const received = (async () => {
-      for await (const m of sub) {
-        const event = EntityChangedEvent.parse(m.json());
-        if ((event.data as { name?: string }).name === name) return event;
-      }
-      throw new Error('subscription ended without the event');
-    })();
-
-    const created = await request.post(`${api}/projects`, { data: { name } });
-    expect(created.status()).toBe(201);
-    const { id } = await created.json();
-    expect(await received).toMatchObject({ type: 'ms-projects.project.created', source: 'ms-projects', subject: id });
-
-    await request.delete(`${api}/projects/${id}`);
-  } finally {
-    await nc.close();
   }
 });

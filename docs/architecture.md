@@ -1,6 +1,6 @@
 # Architecture
 
-Annophis is a set of small services. Each **owns its data** (its own Postgres schema) and talks to the others only through **REST** or **events on the bus**. Services accept only calls with a service API key (`X-Api-Key`); the gateway adds its own key when it proxies. There is no user login and no real frontend yet.
+Annophis is a set of small services. Each **owns its data** (its own Postgres schema) and talks to the others only through **REST**, or through **events on the bus** for a service that opts in (none does yet). Services accept only calls with a service API key (`X-Api-Key`) or the gateway's internal user token (`X-Internal-Token`); the gateway adds its own key when it proxies. There is no user login and no real frontend yet.
 
 ## Overview
 
@@ -18,18 +18,18 @@ flowchart TB
 
   subgraph infra[Infra · Docker]
     pg[("Postgres :6432<br/>schema per service")]
-    nats{{"NATS JetStream :6422<br/>stream ANNOPHIS"}}
+    nats{{"NATS JetStream :6422<br/>stream ANNOPHIS<br/>not used yet"}}
   end
 
   gw -- "/#lt;svc#gt;/* · GET /health" --> svc
   svc --> pg
   gw --> pg
-  svc <-. events .-> nats
-  gw <-. events .-> nats
+  svc <-. "opt-in events" .-> nats
 ```
 
 - **Gateway** is the only entry point: it proxies `/<svc>/*` to each service and reports the health of the whole stack on `GET /health/services`.
-- **Services** are NestJS backends. Each has its own Postgres schema (`ms_projects`, …), publishes entity events and can subscribe to others (see [events.md](events.md)).
+- **Services** are NestJS backends. Each has its own Postgres schema (`ms_projects`, …). The bus is opt-in: no write publishes an event by itself (see [events.md](events.md)).
+- **ms-annotation** is the annotation storage service. It has its own layout (no service-kit); its design is in [annotation-storage/](annotation-storage/annotation-storage-design.md). Annotations point at texts by URI (a text service URN is valid) and at projects by `projectUri`.
 - **ml-adapter** bridges to external ML models. **text-service** is the Go [annophis-text-service](https://github.com/GhentCDH/annophis-text-service): it serves the texts (`.txt` and CEX) by CTS URN, read-only. It has no database, no bus and no API-key check; only the gateway reaches it.
 
 ## What every backend contains
@@ -37,19 +37,20 @@ flowchart TB
 ```mermaid
 flowchart TB
   subgraph backend["apps/#lt;svc#gt;/backend"]
-    kit["AnnophisServiceModule.forRoot()<br/>EventBus · OutboxRelay · /health · /hello"]
-    prisma["src/app/prisma.ts<br/>withEntityEvents(PrismaClient, '#lt;svc#gt;')"]
+    kit["AnnophisServiceModule.forRoot()<br/>/health · /hello · ServiceAuthGuard · problem details"]
+    ctrl["controllers"]
+    prisma["src/app/prisma.ts<br/>PrismaClient"]
   end
-  prisma -->|"writes → outbox"| kit
+  kit -.->|guards| ctrl
+  ctrl --> prisma
   prisma --> pg[("Postgres schema #lt;svc#gt;")]
-  kit --> nats{{NATS}}
 ```
 
 | Piece         | Where                           | Purpose                                                       |
 | ------------- | ------------------------------- | ------------------------------------------------------------- |
-| Prisma client | `backend/src/app/prisma.ts`     | the client, wrapped with `withEntityEvents`; Nest token `PRISMA` |
+| Prisma client | `backend/src/app/prisma.ts`     | the client; Nest token `PRISMA`                               |
 | Prisma schema | `prisma/default/schema.prisma`  | models and migrations; the client goes to `generated/<svc>/`  |
-| service kit   | `@annophis/service-kit`         | event bus, outbox relay, `/health`, `/hello`                  |
+| service kit   | `@annophis/service-kit`         | `/health`, `/hello`, global service auth, RFC 9457 errors     |
 | contracts     | `@annophis/contracts`           | Zod schemas for DTOs and events: the single source of truth   |
 
 ## Repository layout
@@ -74,7 +75,7 @@ Module boundaries are enforced by lint: backend never imports frontend code, sha
 
 | Mode                              | Command                                           | When                                            |
 | --------------------------------- | ------------------------------------------------- | ----------------------------------------------- |
-| Infra in Docker, apps on the host | `docker compose up -d postgres nats` + `pnpm dev` | day-to-day development, and what CI's e2e does  |
+| Infra in Docker, apps on the host | `docker compose up -d postgres` + `pnpm dev`      | day-to-day development, and what CI's e2e does  |
 | Everything in Docker              | `docker compose up`                               | a quick demo; heavy (one dev container per app) |
 
 Ports live in fixed ranges so Annophis runs next to other stacks: backends 61xx, future UIs 62xx, infra 64xx.

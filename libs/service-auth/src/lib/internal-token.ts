@@ -2,7 +2,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import type { JWTPayload } from 'jose';
 
 export const INTERNAL_JWT_ISSUER = 'annophis-gateway';
-/** Header carrying the gateway-issued token; `Authorization` stays free for crouton's session token. */
+/** Header carrying the gateway-issued token; `Authorization` stays free for a user session token. */
 export const INTERNAL_TOKEN_HEADER = 'x-internal-token';
 
 export type InternalUser = { id: string; email?: string; roles: string[] };

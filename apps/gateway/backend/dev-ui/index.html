@@ -261,8 +261,9 @@
             if (res.status === 204) return null;
             const data = await res.json().catch(() => null);
             if (!res.ok) {
-              const issues = data?.issues?.map((i) => `${i.path.join('.')}: ${i.message}`).join(', ');
-              error.value = `${method} ${path} → ${res.status} ${issues || data?.message || ''}`;
+              // RFC 9457 problem document: errors[] for validation, else detail or title
+              const issues = data?.errors?.map((i) => `${i.pointer ?? i.parameter}: ${i.message}`).join(', ');
+              error.value = `${method} ${path} → ${res.status} ${issues || data?.detail || data?.title || ''}`;
               throw new Error(error.value);
             }
             return data;

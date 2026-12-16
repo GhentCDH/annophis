@@ -39,12 +39,12 @@ flowchart TB
     s2["task ms-annotation"]
     s4["task text-service (Go)"]
     s5["task ml-adapter"]
-    nats{{"task nats<br/>JetStream"}}
+    nats{{"task nats<br/>JetStream, not used yet"}}
     mig["prestart tasks #lt;app#gt;-migrate<br/>image #lt;app#gt; with arg 'migrate'"]
   end
   lb --> gw
   gw -- "GET /health" --> s1 & s2 & s4 & s5
-  s1 & s2 & s4 & s5 & gw <-.-> nats
+  s1 & s2 & s5 <-. "opt-in" .-> nats
   job --> pg[("central Postgres<br/>db annophis, schema per service")]
   vault[(Vault kv_nomad/ghentcdh/annophis)] -. env .-> job
 ```
@@ -81,8 +81,9 @@ Every task gets its env from Vault (`kv_nomad/ghentcdh/annophis`):
 | Key                                                                       | Notes                                                                                                                                                            |
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL` per service                                                | `postgresql://<svc_u>:…@<pg-host>:5432/annophis?schema=<svc_u>`. Use one Vault key per service, e.g. `MS_PROJECTS_DATABASE_URL`, mapped in that task's template. |
-| `NATS_URL`                                                                | `nats://{{ env "NOMAD_ADDR_nats" }}`                                                                                                                             |
+| `NATS_URL`                                                                | only for a service that opts in to the bus (none yet): `nats://{{ env "NOMAD_ADDR_nats" }}`                                                                      |
 | `<APP>_API_KEY` per service, `SERVICE_API_KEYS`                           | the key each service sends as `X-Api-Key`, and the comma-separated list every service accepts. Long random values.                                                |
+| `INTERNAL_JWT_SECRET`                                                     | signs (gateway) and verifies (services) `X-Internal-Token`. Same value everywhere, long and random. ms-annotation does not start without it.                       |
 | `SERVICE_NAME`, `BACKEND_PORT`                                            | per task, can live in the job template itself                                                                                                                    |
 
 ## Releases, migrations and rollback
@@ -96,7 +97,7 @@ Every task gets its env from Vault (`kv_nomad/ghentcdh/annophis`):
 
 - **There is no user login yet.** Services only accept the gateway's (and each other's) API keys, but anyone who reaches the gateway can use every API. Do not deploy to a public vhost before login is added.
 - Services, NATS and the migrate task have no load-balancer service, so they're only reachable inside the group.
-- Health: the Nomad service check calls the gateway's `GET /health/services`. It returns 200 only when the gateway and every service are up and connected to NATS, and 503 otherwise.
+- Health: the Nomad service check calls the gateway's `GET /health/services`. It returns 200 only when the gateway and every service are up (and on the bus, for a service that uses it), and 503 otherwise.
 
 ## TODO before the first deploy
 

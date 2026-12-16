@@ -14,5 +14,5 @@ description: Write or run Annophis end-to-end tests (Playwright, apps/e2e) again
 - **No `webServer`.** The tests expect the stack to be running. Never start services from a test.
 - **Specs** go in `apps/e2e/src/<area>.spec.ts`. Use `request` for API checks. There is no UI yet; when one comes, add a browser project and use semantic locators (`getByRole`, `getByLabel`) with web-first `expect(...)`, no `waitForTimeout`.
 - **Keep them independent.** Each test creates the data it needs and does not rely on order or on other tests' data.
-- `e2e` and `contract` are **not** part of `nx affected -t test`. CI runs them in `e2e.yml` against the running stack, together with `nx run events:integration` (EventBus against real NATS).
+- `e2e` and `contract` are **not** part of `nx affected -t test`. CI runs them in `e2e.yml` against the running stack without NATS, then starts NATS and runs `nx run events:integration` (EventBus against real NATS) last.
 - Projects: `contract` (`src/contract/*.contract.ts`), `api` (`*.spec.ts`).

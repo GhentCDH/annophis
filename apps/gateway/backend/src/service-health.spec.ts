@@ -25,7 +25,8 @@ describe('probe', () => {
       return;
     }
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(req.url === '/health' ? '{"status":"ok","bus":true}' : '{"urns":[]}');
+    const body = { '/health': '{"status":"ok"}', '/health-bus': '{"status":"ok","bus":false}' }[req.url ?? ''];
+    res.end(body ?? '{"urns":[]}');
   });
   let url: string;
   beforeAll(() => new Promise<void>((ok) => server.listen(0, '127.0.0.1', () => {
@@ -34,19 +35,30 @@ describe('probe', () => {
   })));
   afterAll(() => server.close());
 
-  it('reads status and bus from a bus service', async () => {
-    expect(await probe({ name: 's', url, health: '/health', bus: true })).toEqual({ service: 's', status: 'ok', bus: true });
+  it('reads the status of a service without a bus', async () => {
+    expect(await probe({ name: 's', url, health: '/health', contract: true })).toEqual({ service: 's', status: 'ok' });
   });
 
-  it('counts a bus service that does not report bus as off the bus', async () => {
-    expect(await probe({ name: 's', url, health: '/texts', bus: true })).toMatchObject({ status: 'down', bus: false });
+  it('passes on the bus a service reports', async () => {
+    expect(await probe({ name: 's', url, health: '/health-bus', contract: true })).toEqual({
+      service: 's',
+      status: 'ok',
+      bus: false,
+    });
   });
 
-  it('only needs a 2xx from a service without a bus', async () => {
-    expect(await probe({ name: 't', url, health: '/texts', bus: false })).toEqual({ service: 't', status: 'ok' });
+  it('is down when a contract service answers without status ok', async () => {
+    expect(await probe({ name: 's', url, health: '/texts', contract: true })).toMatchObject({ status: 'down' });
+  });
+
+  it('only needs a 2xx from a service without the contract', async () => {
+    expect(await probe({ name: 't', url, health: '/texts', contract: false })).toEqual({ service: 't', status: 'ok' });
   });
 
   it('is down on an error status', async () => {
-    expect(await probe({ name: 't', url, health: '/broken', bus: false })).toMatchObject({ status: 'down', error: 'HTTP 500' });
+    expect(await probe({ name: 't', url, health: '/broken', contract: false })).toMatchObject({
+      status: 'down',
+      error: 'HTTP 500',
+    });
   });
 });

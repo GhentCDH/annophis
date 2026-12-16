@@ -3,8 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { HealthResponse, HelloResponse } from './service-kit';
 
 describe('HealthResponse', () => {
-  it('parses a healthy service', () => {
-    expect(HealthResponse.parse({ service: 'ms-projects', status: 'ok', bus: true }).bus).toBe(true);
+  it('parses a healthy service without a bus', () => {
+    expect(
+      HealthResponse.parse({ service: 'ms-projects', status: 'ok' }),
+    ).toEqual({ service: 'ms-projects', status: 'ok' });
+  });
+
+  it('parses a healthy service that uses the bus', () => {
+    expect(
+      HealthResponse.parse({ service: 'ms-projects', status: 'ok', bus: true })
+        .bus,
+    ).toBe(true);
   });
 
   it.each([
@@ -16,11 +25,31 @@ describe('HealthResponse', () => {
 });
 
 describe('HelloResponse', () => {
-  it('parses a hello', () => {
-    expect(HelloResponse.safeParse({ sent: true, service: 'ms-projects' }).success).toBe(true);
+  it.each([
+    ['a service caller', { type: 'service' }],
+    [
+      'a user caller',
+      {
+        type: 'user',
+        userId: 'u1',
+        email: 'a@b.c',
+        roles: ['admin'],
+        iss: 'annophis-gateway',
+      },
+    ],
+    ['no caller (auth off)', null],
+  ])('parses %s', (_, caller) => {
+    expect(
+      HelloResponse.safeParse({ service: 'ms-projects', caller }).success,
+    ).toBe(true);
   });
 
-  it('rejects a hello without a service', () => {
-    expect(HelloResponse.safeParse({ sent: true }).success).toBe(false);
+  it('rejects a user caller without roles', () => {
+    expect(
+      HelloResponse.safeParse({
+        service: 'x',
+        caller: { type: 'user', userId: 'u1' },
+      }).success,
+    ).toBe(false);
   });
 });
