@@ -16,13 +16,21 @@ apps/<svc>/                one crouton project per service
 libs/<lib>/                shared TypeScript, imported as @annophis/<lib>
 generated/<svc>/default/   Prisma client + Zod types. NEVER edit by hand.
 docker/                    infra init files (postgres, keycloak)
-docs/                      architecture docs + Mermaid diagrams
+docs/                      architecture docs + one folder per service/lib (see Docs below)
 compose.yml                `docker compose up` starts everything
 ```
 
 - An app goes in `apps/`. Shared logic goes in `libs/`. Generated code goes in `generated/`. There is nothing else.
-- **Exception: `apps/ms-annotation/` is not a crouton project.** It is a plain NestJS app in `backend/` (Nx project `ms-annotation-backend`, built with tsup + SWC), with hand-written SQL migrations in `prisma/migrations` and its Prisma client in `generated/ms-annotation/prisma`. It has no message bus yet. See `apps/ms-annotation/README.md` and `docs/annotation-storage/`.
+- **Exception: `apps/ms-annotation/` is not a crouton project.** It is a plain NestJS app in `backend/` (Nx project `ms-annotation-backend`, built with tsup + SWC), with hand-written SQL migrations in `prisma/migrations` and its Prisma client in `generated/ms-annotation/prisma`. It has no message bus yet. See `apps/ms-annotation/README.md` and `docs/ms-annotation-storage/`.
 - Regenerate code with `pnpm crouton update resources --project apps/<svc>`. Add `--skip-pull` to run without a DB.
+
+## Docs
+
+- This repo is the only copy of the design docs. Edit them here, in the same PR as the code they describe.
+- Platform-wide docs sit directly in `docs/`. Each service or library gets `docs/<name>/`, named exactly like its folder in `apps/` or `libs/`: the design, `decision-log.md`, `plans/` (dated `YYYY-MM-DD-<topic>.md`) and `archive/` for what no longer applies. Ideas that aren't a service yet go in `docs/ideas/`, background material in `docs/reference/`.
+- Every doc starts with a status line (e.g. `**Status:** Proposal`, `Decided`, `Executed in #29`) and the date it was last updated. Change the status, don't move the file.
+- Implementation plans and specs go in the service's `plans/` folder, not in `docs/superpowers/`.
+- Add a new folder to the index in `docs/README.md`.
 
 ## Module boundaries (enforced by lint)
 

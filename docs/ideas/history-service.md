@@ -3,8 +3,8 @@
 **Status:** Direction, not yet a spec. Out of scope for the storage service. **Not in the
 first release** (D35).
 **Last updated:** 2026-10-05
-**Related:** [decision-log.md](decision-log.md) (D35) ·
-[annotation-storage-design.md](annotation-storage-design.md) ·
+**Related:** [decision-log.md](../ms-annotation-storage/decision-log.md) (D35) ·
+[annotation-storage-design.md](../ms-annotation-storage/annotation-storage-design.md) ·
 [jobs-service.md](jobs-service.md)
 
 ## 1. Purpose

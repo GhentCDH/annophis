@@ -1,7 +1,7 @@
 # Annotation Storage — Phase 0–1 Implementation Plan
 
-> **Status (2026-12-11):** approved 2026-10-15, adapted to the annophis monorepo on 2026-12-11. Phase 1 content is unchanged; phase 0 integrates the service into the existing monorepo.
-> Companion documents: [roadmap](2026-10-05-annotation-storage-roadmap.md) · design docs in [`../`](../annotation-storage-design.md).
+> **Status (2026-12-11):** approved 2026-10-15, **adapted to the annophis monorepo** on 2026-12-11 (see the [integration analysis](../monorepo-integration.md)). The phase 1 content is unchanged; phase 0 is replaced by integration into the existing monorepo. The standalone version is kept in [`archive/`](../archive/2026-10-05-annotation-storage-phase-0-1.standalone.md).
+> Companion documents: [roadmap](2026-10-05-annotation-storage-roadmap.md) · [integration analysis](../monorepo-integration.md) · [design](../annotation-storage-design.md) · [decision log](../decision-log.md).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -78,7 +78,7 @@ The repo currently assumes every service is on the bus: the gateway's
 tests (`apps/e2e/src/health.spec.ts`, `contract/services.contract.ts`) expect
 `bus: true` and a `/hello` route from every service. `ms-annotation` has no bus, so
 **those e2e checks and the `compose.prod.yml` smoke test fail for this branch until
-that issue is fixed** (draft: `annophis-plans/docs/issues/01-fix-bus-optional.md`).
+that issue is fixed** ([#27](https://github.com/GhentCDH/annophis/issues/27)).
 Everything else (lint, typecheck, unit and integration tests, builds, the image) must
 pass. Don't work around it by adding a fake `bus` field or a NATS connection.
 

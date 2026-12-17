@@ -6,11 +6,11 @@ discussion.
 **Last updated:** 2026-10-05
 **API naming:** JSON fields are camelCase (D39); SQL blocks show snake_case column names.
 **Related:** [decision-log.md](decision-log.md) ·
-[layer-schema-model.md](layer-schema-model.md) ·
-[access-control-options.md](access-control-options.md) ·
-[jobs-service.md](jobs-service.md) ·
-[history-service.md](history-service.md) ·
-[inception-uima-schema.md](inception-uima-schema.md)
+[layer-schema-model.md](../ms-annotation-layer/layer-schema-model.md) ·
+[access-control-options.md](archive/access-control-options.md) ·
+[jobs-service.md](../ideas/jobs-service.md) ·
+[history-service.md](../ideas/history-service.md) ·
+[inception-uima-schema.md](../reference/inception-uima-schema.md)
 
 ## Open points
 
@@ -20,7 +20,7 @@ other points are closed, deferred without breaking changes, or belong to other s
 
 | # | Topic | Current assumption in this design |
 |---|---|---|
-| O1 | Access control | A pluggable auth hook (see [access-control-options.md](access-control-options.md)) |
+| O1 | Access control | A pluggable auth hook (see [access-control-options.md](archive/access-control-options.md)) |
 | O3 | Where layer configuration lives | **Closed for storage** (D28, D29). Storage only uses the generated annotation schema |
 | O4 | Field flag vocabulary for schemas | Schema-service spec; doesn't change storage |
 | O6, O7 | Search service and W3C publisher | Separate specs, not yet written; don't change storage |
@@ -29,8 +29,8 @@ other points are closed, deferred without breaking changes, or belong to other s
 | O10 | Schema model: own model versus LinkML, field IRI policy, definition format | Schema-service spec; doesn't change storage |
 | O11 | Lookup values: label refresh | Schema-service spec; `lookup-ref` values are stored as `{id, label}` in the body |
 | O12 | Will texts be versioned? | **Deferred (D38).** `documentUri` stays optional on targets |
-| O13 | Bulk clean-up of ML suggestions after a re-run | **Postponed** until model runs are implemented (D33). Options are in [jobs-service.md](jobs-service.md) |
-| O14 | Offset counting convention | **Closed for storage (D37).** Convention: code points over the NFC text; see [text-offsets.md](text-offsets.md) |
+| O13 | Bulk clean-up of ML suggestions after a re-run | **Postponed** until model runs are implemented (D33). Options are in [jobs-service.md](../ideas/jobs-service.md) |
+| O14 | Offset counting convention | **Closed for storage (D37).** Convention: code points over the NFC text; see [text-offsets.md](../reference/text-offsets.md) |
 | O15 | Who owns the platform status vocabulary | Platform configuration; storage only needs the code format (D30) |
 | O16 | Per-link data in chains | **Deferred (D38).** Chain members are plain ordered refs |
 
@@ -88,7 +88,7 @@ consume events from this one:
 **Dependencies of the storage service**
 
 - **Schema service.** Owns the **layer definitions**, the single source of truth for each
-  layer, in immutable versions (see [layer-schema-model.md](layer-schema-model.md)).
+  layer, in immutable versions (see [layer-schema-model.md](../ms-annotation-layer/layer-schema-model.md)).
   Storage needs **one thing** per layer version: the **generated annotation JSON
   Schema** (D28). It requests the annotation's `schemaUri` with
   `Accept: application/schema+json`, compiles the result with ajv, and caches it
@@ -129,8 +129,8 @@ never use internal hostnames.
   unversioned layer URL, kept as its own column so queries can span all versions.
 - Every URL can be requested by the services that need it, using content negotiation
   (`application/json`, `application/ld+json`, `application/schema+json`) or explicit
-  format paths such as `/json` and `/json_ld`. A URL being dereferenceable doesn't make
-  the data public; access control still applies.
+  format paths (for a layer version: `/definition`, `/schema`, `/context`, D46). A URL
+  being dereferenceable doesn't make the data public; access control still applies.
 - Storage stores these URLs only. It doesn't copy user names or other data from the
   owning services into annotations (D23).
 
@@ -142,7 +142,7 @@ has one schema-defined body, a status and a revision.
 **Body shape.** The body is a flat JSON object whose fields are defined by the layer
 definition. The generated JSON Schema sets `additionalProperties: false`, so a body can't
 carry undefined fields. Lookup fields come in two forms (see
-[layer-schema-model.md](layer-schema-model.md)):
+[layer-schema-model.md](../ms-annotation-layer/layer-schema-model.md)):
 
 - `lookup-string`: the value is a plain string, e.g. `"Oxyrhynchus"`
 - `lookup-ref`: the value is `{id, label}`, where `id` is the entity URI (used for
@@ -222,15 +222,17 @@ CREATE TABLE annotation_tombstone (
   deleted_by  text NOT NULL             -- user URL
 );
 
--- Transactional outbox: written in the same transaction as the change
+-- Transactional outbox: written in the same transaction as the change.
+-- The CloudEvents library's reference table (#28, D43), the same in every service.
 CREATE TABLE outbox (
-  id             uuid PRIMARY KEY,          -- used as Nats-Msg-Id → JetStream dedupe
-  subject        text NOT NULL,             -- e.g. 'anno.annotation.upserted'
-  aggregate_id   uuid NOT NULL,             -- annotation id
-  revision       int  NOT NULL,
-  payload        jsonb NOT NULL,            -- full CloudEvent (snapshot or tombstone)
+  id             uuid PRIMARY KEY,          -- event id, used as Nats-Msg-Id → JetStream dedupe
+  type           text NOT NULL,             -- event type = NATS subject, e.g. 'annophis.annotation.upserted'
+  event          jsonb NOT NULL,            -- the finished CloudEvent (snapshot or tombstone)
   created_at     timestamptz NOT NULL DEFAULT now(),
-  published_at   timestamptz                -- null = not yet relayed
+  published_at   timestamptz,               -- null = not yet relayed
+  attempts       int NOT NULL DEFAULT 0,    -- failed publish attempts
+  last_error     text,
+  claimed_until  timestamptz                -- lease while a relay is publishing it
 );
 CREATE INDEX ON outbox (created_at) WHERE published_at IS NULL;
 ```
@@ -259,7 +261,7 @@ Storage treats selectors as **opaque** (D21). It's not storage's job to parse th
   text). Storage stores it as received, and the search service uses it for full-text
   search and snippets. Storage doesn't check it against the document.
 - How text offsets are counted (code points vs UTF-16 units, Unicode normalization) is a
-  convention between clients and the text service (D37, [text-offsets.md](text-offsets.md)),
+  convention between clients and the text service (D37, [text-offsets.md](../reference/text-offsets.md)),
   not checked by storage.
 
 ### Annotation kinds
@@ -502,7 +504,7 @@ It has two parts.
 
 **1. The annotation schema of the layer version.** The schema service generates one
 JSON Schema per layer version that covers the whole annotation (see
-[layer-schema-model.md](layer-schema-model.md)). Storage requests `schemaUri` with
+[layer-schema-model.md](../ms-annotation-layer/layer-schema-model.md)). Storage requests `schemaUri` with
 `Accept: application/schema+json`, compiles the schema once and caches it indefinitely,
 since layer versions are immutable. The schema checks:
 
@@ -569,16 +571,16 @@ for instant feedback. Storage's check stays the authoritative one.
 
 ### Stream
 
-- **JetStream stream `ANNOTATIONS`**, with subjects:
-  - `anno.annotation.upserted`: created, updated or re-emitted
-  - `anno.annotation.deleted`: tombstone
+- **JetStream stream `ANNOTATIONS`**, capturing `annophis.annotation.>` (D43: the NATS subject is the event `type`):
+  - `annophis.annotation.upserted`: created, updated or re-emitted
+  - `annophis.annotation.deleted`: tombstone
 - **Retention:** 30 days. Anything older is replayed with `POST /admin/re-emit`, not from
   the stream.
 - **Deduplication:** JetStream's duplicate window catches relay retries
   (`Nats-Msg-Id = outbox.id`). Duplicates outside that window are handled by the
   consumers' revision check.
 - Project and layer are not in the subject, because URIs aren't safe as subject tokens.
-  Consumers filter on the CloudEvents attributes.
+  Consumers that care about one project filter in code, on `data.projectUri`.
 
 ### Envelope: CloudEvents 1.0 (JSON, structured mode)
 
@@ -586,16 +588,12 @@ for instant feedback. Storage's check stays the authoritative one.
 {
   "specversion": "1.0",
   "id": "0b9e…",
-  "type": "annotation.upserted",
-  "source": "https://id.annophis.example/services/storage",
+  "type": "annophis.annotation.upserted",
+  "source": "/ms-annotation",
   "subject": "7f3c…",
   "time": "2026-09-25T10:15:00Z",
   "datacontenttype": "application/json",
   "dataschema": "https://id.annophis.example/events/annotation-upserted/v1.json",
-  "revision": 4,
-  "projecturi": "https://id.annophis.example/projects/evwrit",
-  "layeruri": "https://id.annophis.example/layers/person-mention",
-  "reason": "write",
   "data": { }
 }
 ```
@@ -604,16 +602,16 @@ for instant feedback. Storage's check stays the authoritative one.
 |---|---|
 | `id` | `outbox.id` |
 | `subject` | annotation id |
-| `revision` | the annotation's revision (extension attribute) |
-| `projecturi`, `layeruri` | extension attributes, for filtering by consumers |
-| `reason` | `write` or `re-emit` |
+
+No extension attributes (D44): the revision, project and layer are in `data`, and
+consumers read them there.
 
 ### Payloads
 
-- **`annotation.upserted`**: `data` is the **full snapshot**, in exactly the same JSON
+- **`annophis.annotation.upserted`**: `data` is the **full snapshot**, in exactly the same JSON
   that `GET /annotations/{id}` returns: annotation fields, targets (with `coveredText`
   when supplied), and refs.
-- **`annotation.deleted`**: a tombstone,
+- **`annophis.annotation.deleted`**: a tombstone,
   `data = {id, projectUri, layerUri, revision, deletedAt, deletedBy}`. Its revision is the last
   revision plus one. When several annotations are deleted together (a future bulk
   delete), each gets its own tombstone.
@@ -622,12 +620,12 @@ for instant feedback. Storage's check stays the authoritative one.
 
 1. Each consumer service uses a **durable pull consumer** (e.g. `search-indexer`,
    `w3c-publisher`) with explicit acknowledgement.
-2. **Idempotency:** consumers store the last seen `revision` per annotation id and
+2. **Idempotency:** consumers store the last seen revision (`data.revision`) per annotation id and
    ignore events at or below it. Tombstone revisions are kept for at least the retention
    period, so a late upsert can't bring a deleted annotation back.
 3. Annotation ids are never reused.
 4. **Failures:** a message is redelivered up to 5 times with backoff. After that the
-   consumer publishes it to `anno.deadletter.<consumer>` and acknowledges it, so one bad
+   consumer publishes it to `annophis.deadletter.<consumer>` and acknowledges it, so one bad
    event can't block the stream. Dead letters are monitored.
 5. **Replay:** a consumer rebuilds its state by triggering `re-emit`. Those events pass
    through the same idempotency rules.
@@ -636,7 +634,7 @@ for instant feedback. Storage's check stays the authoritative one.
 
 - `dataschema` points to a JSON Schema for each event type.
 - Changes are additive only: new optional fields.
-- A breaking change gets a new type (e.g. `annotation.upserted.v2`), published in
+- A breaking change gets a new type (e.g. `annophis.annotation.upserted.v2`), published in
   parallel during the migration.
 
 ## 7. Error handling
@@ -718,16 +716,16 @@ for instant feedback. Storage's check stays the authoritative one.
 - The search service and the W3C publisher (separate specs). Design notes gathered so far
   are in the [decision log](decision-log.md).
 - The schema service: layer definitions and the generators. The proposal is in
-  [layer-schema-model.md](layer-schema-model.md). Storage only depends on the generated
+  [layer-schema-model.md](../ms-annotation-layer/layer-schema-model.md). Storage only depends on the generated
   annotation schema.
 - Access control. Only the hook is designed here; see
-  [access-control-options.md](access-control-options.md).
+  [access-control-options.md](archive/access-control-options.md).
 - History and versioning. Storage keeps the current state and a `revision` counter; history
-  is a separate service, built later (D35, [history-service.md](history-service.md)).
+  is a separate service, built later (D35, [history-service.md](../ideas/history-service.md)).
   Dataset releases are export jobs (D36).
 - Re-anchoring annotations to new document versions.
 - Background jobs (model runs, imports, exports) and bulk clean-up of ML suggestions.
-  They belong to a platform-wide jobs service; see [jobs-service.md](jobs-service.md).
+  They belong to a platform-wide jobs service; see [jobs-service.md](../ideas/jobs-service.md).
 - Dense layers (see the appendix).
 
 ---
