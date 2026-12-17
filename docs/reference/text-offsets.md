@@ -3,8 +3,8 @@
 **Status:** Convention proposal (D37). Not a storage concern: storage stores selectors as
 received (D21).
 **Last updated:** 2026-10-05
-**Related:** [decision-log.md](decision-log.md) ·
-[annotation-storage-design.md](annotation-storage-design.md)
+**Related:** [decision-log.md](../ms-annotation-storage/decision-log.md) ·
+[annotation-storage-design.md](../ms-annotation-storage/annotation-storage-design.md)
 
 ## 1. The question
 

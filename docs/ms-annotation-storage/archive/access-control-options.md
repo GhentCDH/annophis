@@ -1,8 +1,10 @@
 # Access Control — Options for Discussion
 
-**Status:** Postponed; for discussion with colleagues. **Last updated:** 2026-09-28
-**Related:** [decision-log.md](decision-log.md) (D5) ·
-[annotation-storage-design.md](annotation-storage-design.md)
+**Status:** Archived 2026-12-17. Partly overtaken by the code: only the gateway talks to
+Keycloak and passes services a short-lived internal token ([auth.md](../../auth.md)). Project
+roles and per-project permissions are still open (D5, O1). **Last updated:** 2026-09-28
+**Related:** [decision-log.md](../decision-log.md) (D5) ·
+[annotation-storage-design.md](../annotation-storage-design.md)
 
 ## What we need
 

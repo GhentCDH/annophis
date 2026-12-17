@@ -2,7 +2,7 @@
 
 Stores annotations: create, read, replace, patch, delete and list. A plain NestJS app
 (no crouton) in `backend/` (Nx project `ms-annotation-backend`), with its own Postgres
-schema `ms_annotation`. Design, decision log and plans: [`docs/annotation-storage/`](../../docs/annotation-storage/annotation-storage-design.md).
+schema `ms_annotation`. Design, decision log and plans: [`docs/ms-annotation-storage/`](../../docs/ms-annotation-storage/annotation-storage-design.md).
 
 ## Running it
 

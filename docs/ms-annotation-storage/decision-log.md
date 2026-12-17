@@ -50,7 +50,17 @@ added here first. The current agreed design is in
 | D39 | API naming: camelCase JSON | Decided |
 | D40 | Database schema in SQL; Prisma generated from it | Decided |
 | D41 | Workspace generated with Nx; tsdown; NestJS 12 | Decided |
-| O1–O16 | Open discussion points | Only O1 open for storage; others closed, deferred or moved to other specs |
+| D42 | CloudEvents bus as a new library next to `libs/events` | Superseded by D43 |
+| D43 | CloudEvents library replaces `libs/events`; event names `annophis.<entity>.<verb>` | Decided |
+| D44 | No extension attributes on events; domain data only in `data` | Decided |
+| D45 | Layer parts and versioning: a change to valid data or meaning is a new version | Decided |
+| D46 | Layer URIs: version URL, `latest`, format paths, public context | Decided (revises D23) |
+| D47 | Lookups validated by shape only | Decided (settles D31's lookup row) |
+| D48 | Dates as EDTF | Decided |
+| D49 | JSON-LD context scoped to the body type; reserved field names | Decided |
+| D50 | Storage validates the layer schema with ajv | Decided (changes roadmap phase 4) |
+| D51 | Schema service: plain NestJS, no crouton | Decided |
+| O1–O17 | Open discussion points | Only O1 open for storage; others closed, deferred or moved to other specs |
 
 ---
 
@@ -149,7 +159,7 @@ or as suggestions? **Answer:** a mix, depending on the layer or project.
 
 **Status.** Postponed; to be discussed with colleagues.
 
-The full discussion is in [access-control-options.md](access-control-options.md). The
+The full discussion is in [access-control-options.md](archive/access-control-options.md). The
 leading candidate is project-scoped permissions (or roles) in the JWT, checked by a
 shared library in each service. The gateway only validates tokens.
 
@@ -390,7 +400,12 @@ Details are in the design doc. *Superseded:* the subjects
 
 ## D20 — Schema model and generators (proposed, 2026-09-29)
 
-> Worked out in [layer-schema-model.md](layer-schema-model.md): layer and field
+> *Revised by D45–D49 (2026-12-16).* The details below are partly outdated: lookups are now
+> `lookup-ref` objects `{id, label}`, not URI strings with `@type: @id`; existence checks
+> are dropped (D47); search flags are postponed (O17); the context is type-scoped (D49).
+> The current model is in the proposal.
+
+> Worked out in [layer-schema-model.md](../ms-annotation-layer/layer-schema-model.md): layer and field
 > properties, conversion rules (including `lookup-string` versus `lookup-ref`), and an
 > application diagram.
 
@@ -525,6 +540,10 @@ not in v1 (chosen)**, or keep them in v1.
 *Supersedes D3* for v1.
 
 ## D23 — Canonical URLs and resolving identifiers (2026-10-01)
+
+> *Revised by D46 (2026-12-16):* the explicit format paths of a layer version are
+> `/definition`, `/schema` and `/context` (not `/json` and `/json_ld`), and the context no
+> longer carries the W3C layer properties.
 
 **Question.** Identifiers stored in annotations (layer, project, user, schema) aren't
 necessarily public. A W3C publisher must translate them into public data: public URIs,
@@ -677,7 +696,7 @@ property `deletePolicy` is removed.
 | kind, status, selector types, body | storage, synchronously, through the annotation schema (D28) |
 | granularity | the editor (snapping) and the ML preprocessing (aligning LIF offsets) |
 | relation endpoint layers | the editor in v1. A generic custom ajv keyword (`x-refLayers`) can be added to the annotation schema later |
-| lookup existence | still open (D20) |
+| lookup existence | never checked by validation; only the shape of the value (D47) |
 | quality rules across annotations | optional checker services that report issues and never change validity |
 
 The editor and the ML preprocessing use the same annotation schema for feedback before
@@ -728,7 +747,7 @@ already has?
   write the new ones. A failed run leaves the old suggestions untouched.
 - O13 (bulk clean-up in storage) is postponed until then.
 
-Details are in [jobs-service.md](jobs-service.md), which is out of scope for the storage
+Details are in [jobs-service.md](../ideas/jobs-service.md), which is out of scope for the storage
 spec.
 
 ## D34 — Limits and retention defaults (2026-10-05)
@@ -763,12 +782,12 @@ later (**chosen**); or current state only.
   initialize from a `re-emit`.
 - Minimal design: consumer, `annotation_revision` table, two read endpoints, gap
   detection, no history for deleted unreviewed suggestions. Details in
-  [history-service.md](history-service.md).
+  [history-service.md](../ideas/history-service.md).
 - Event contract change: the `annotation.deleted` tombstone now includes `deleted_by`.
 
 ## D36 — Dataset releases as export jobs (2026-10-05)
 
-**Decision.** Dataset releases are export jobs in the [jobs service](jobs-service.md),
+**Decision.** Dataset releases are export jobs in the [jobs service](../ideas/jobs-service.md),
 producing immutable files (e.g. deposited with a DOI), not named snapshots inside storage.
 
 ## D37 — Text offset convention (2026-10-05)
@@ -785,7 +804,7 @@ Epact Numbers, Egyptian Hieroglyphs).
 **Decision.** Platform convention: offsets count **Unicode code points over the NFC text**
 from the text service. JavaScript clients convert with a shared helper. **No impact on
 storage**, which stores selectors as received (D21). Details, failure scenarios and the
-proposal are in [text-offsets.md](text-offsets.md).
+proposal are in [text-offsets.md](../reference/text-offsets.md).
 
 ## D38 — Deferred: not in v1, can be added later (2026-10-05)
 
@@ -860,11 +879,175 @@ enums instead of CHECK constraints, no partial or `INCLUDE` indexes).
 
 ---
 
+## D42 — CloudEvents bus as a new library next to `libs/events` (2026-12-15)
+
+**Revises** the CloudEvents proposal (#28) and the storage roadmap's phase 5, which put the
+new bus in `libs/events` and replaced today's `EventBus` and `withEntityEvents` with it.
+
+**Decision.** Phase 5 creates a **new library** (`libs/cloudevents`, working name) for the
+CloudEvents envelope, `defineEvent`, the minimal bus interface, the outbox core with its
+Postgres adapter, and the opt-in Nest wiring. `libs/events` stays as it is: after #27 no
+service uses it, but it keeps compiling and its NATS integration test keeps running.
+
+**Why.** The platform is still experimental. Keeping both lets the team try the CloudEvents
+approach next to the current one before choosing. Separate streams (`ANNOTATIONS` versus
+`ANNOPHIS`) keep them apart on one NATS server. Whether `libs/events` stays long-term is
+point 5 of #28's decisions, made after the evaluation.
+
+**Superseded by D43** (2026-12-15): the new library replaces `libs/events`.
+
+## D43 — CloudEvents library replaces `libs/events`; short event names (2026-12-15)
+
+**Revises** D42 and the naming in the CloudEvents proposal (#28).
+
+**Decision.**
+- `libs/cloudevents` (working name) **replaces** `libs/events`. Its PR removes `libs/events` and
+  what depends on it: `eventEnvelope` and `EntityChangedEvent` in `libs/contracts`,
+  `createEventBusMock` in `libs/testing`, the `events:integration` CI step and the old `ANNOPHIS`
+  stream; `docs/events.md` is rewritten.
+- The CloudEvents `type` and the NATS subject are **the same string**, `annophis.<entity>.<verb>`
+  (e.g. `annophis.annotation.upserted`); one stream per domain captures `annophis.<entity>.>`;
+  dead letters go to `annophis.deadletter.<consumer>` (as in the storage design's consumer rules), kept in a stream `DEADLETTERS`.
+- A delete event carries the annotation's last revision + 1.
+
+**Why.** Everything is still in a test phase and `libs/events` has only been used in tests, so
+keeping both buys nothing (the user, 2026-12-15). One name instead of a type plus a shorter
+subject removes a conversion rule every producer, in every language, would have to follow. The
+reverse-DNS prefix CloudEvents recommends (`be.ugent.ghentcdh.annophis.…`) only matters when
+events cross organizations; Annophis runs its own NATS, so `annophis.` is unique enough, and the
+old `ANNOPHIS` stream that claimed `annophis.>` disappears with `libs/events`.
+
+## D44 — No extension attributes on events (2026-12-15)
+
+**Revises** the storage event envelope (§6 of the design) and the CloudEvents proposal (#28),
+which gave storage events the extension attributes `revision`, `projecturi`, `layeruri` and
+`reason`.
+
+**Decision.** Storage events carry no extension attributes. Revision, project and layer are read
+from `data`, where they already are. The library allows extensions only for metadata that applies
+to every event regardless of its content (e.g. `traceparent` for tracing, later); domain data
+always goes in `data`.
+
+**Why.**
+- The attributes repeated what `data` already holds, and readers took storage-specific fields for
+  part of the platform format.
+- They saved no work: in structured mode the whole event is one JSON body, so reading
+  `event.data.revision` costs the same as `event.revision`.
+- NATS can't filter on them: JetStream consumers filter only on the subject. Filtering by type is
+  done with the subject (= `type`, D43); filtering by project happens in the consumer's code.
+
+**Later, if needed:** `reason` (`write` or `re-emit`) is the only one that added information not in
+`data`, for a consumer that must ignore re-emits (e.g. notifications). Adding an attribute is a
+non-breaking change, so it waits for such a consumer. Content filtering at scale would put a
+project token in the NATS subject, not in an attribute.
+
+
+## D45 — Layer parts and versioning (2026-12-16)
+
+**Question.** Layer definitions are immutable and annotations point at one version. Should
+a label or widget change create a new version? Should a change that keeps old data valid
+(e.g. required → optional)? Should data schema and layer be separate resources?
+
+**Decision**
+
+- A layer definition has four parts: **metadata** (identity, label, state), **rules**
+  (kinds, selector types, status values, granularity, relation endpoints, motivation, body
+  type, IRI base), **fields** (the body's data schema) and **presentation** (labels,
+  widgets, order, help). A fifth part, **workflow** (e.g. `densePolicy`), is empty in v1.
+- **Rule:** a change creates a new version when it changes which annotations are valid, or
+  what they mean. Rules and fields are versioned; metadata, presentation and workflow are
+  edited in place. Every data change is a new version, also a compatible one: one plain
+  rule is clearer for users than compatible versus breaking.
+- The generated annotation schema contains no labels or descriptions, so presentation
+  changes never change it.
+- Changes go into a **draft** (no version number, editable). Publishing assigns the next
+  number and freezes it. Only published versions have a schema and a context.
+- No automatic migration. Storage accepts any published version; the editor offers a manual
+  update to the latest version.
+
+**Rejected: separate data-schema and layer resources.** Storage validates the whole
+annotation (D28), including layer rules such as status values, so `schema_uri` would have to
+name two versions. One versioned layer is simpler, and nobody needs reusable bodies yet.
+
+## D46 — Layer URIs and formats (2026-12-16)
+
+**Decision**
+
+- `…/layers/<slug>`: the layer (metadata, presentation, version list, latest version);
+  mutable.
+- `…/layers/<slug>/<n>`: version *n*, which is the `schema_uri`. Immutable.
+- Format paths `…/<n>/definition`, `…/<n>/schema` and `…/<n>/context`. They are the
+  reliable form and every link uses them; the generated schema's `$id` is the `/schema`
+  path. Content negotiation on `…/<n>` stays as a convenience (D23), with `Vary: Accept`
+  and `Content-Location`.
+- `…/layers/<slug>/latest` redirects (`303`) to the latest published version. Annotations
+  always store a numbered version; storage doesn't follow redirects when it fetches a schema.
+- `…/layers/<slug>/draft`: the draft, for the builder.
+- The context URL is public (no login, CORS, `application/ld+json`) and is never removed,
+  because published W3C annotations refer to it. It holds only the context; the W3C publisher
+  reads `motivation`, `bodyPurpose` and `bodyType` from `/definition`.
+
+## D47 — Lookups validated by shape only (2026-12-16)
+
+**Decision.** Validation never checks whether a lookup value exists. It only checks the
+shape: for `lookup-ref`, `id` is a URI matching the optional `valuePattern` and `label` is a
+non-empty string. The field property `verify` is dropped. Storage never depends on an
+external service being up; the editor's autocomplete only offers existing values.
+
+## D48 — Dates as EDTF (2026-12-16)
+
+**Decision.** A `date` field holds an EDTF string, with `edtfLevel` 0 or 1 (default 1, which
+allows negative years and uncertain or approximate dates). The generated schema checks it
+with a regex `pattern`, not a custom ajv format, so it stays portable. The widget controls
+how dates are entered. Level 2 isn't supported. `format: date` (RFC 3339) was rejected:
+it can't express BCE, year-only or uncertain dates.
+
+## D49 — JSON-LD context scoped to the body type (2026-12-16)
+
+**Problem.** A context applies to the whole document: a field `source` would redefine
+`target.source`, and an undefined one would take the W3C meaning.
+
+**Decision**
+
+- The generated context defines only the body type, with the field terms in a JSON-LD 1.1
+  **type-scoped context**. `lookup-ref` and `enum` values get property-scoped contexts.
+- Every layer has a body type: `bodyType`, or a default from the layer slug. The type term is
+  the slug in PascalCase.
+- Field names `id`, `type` and `purpose` are reserved; the builder refuses them.
+- Consumers need a JSON-LD 1.1 processor (jsonld.js supports it).
+
+
+## D50 — Storage validates the layer schema with ajv (2026-12-16)
+
+**Question.** The storage roadmap (phase 4) planned to convert the layer schema to Zod with
+`zod-from-json-schema`, expecting a compiled and cached validator to be faster. D11 and D28
+said ajv.
+
+**Decision.** ajv. Zod keeps validating storage's base contract; ajv then validates the layer
+schema (draft 2020-12, ajv-formats, `useDefaults`). Each schema is compiled once and cached per
+`schemaUri`.
+
+**Why.** ajv compiles a schema into a JavaScript function, so a cached ajv validator is the
+fast path the converter was meant to give. It supports every keyword the generator emits, and
+a published schema can't be changed to fit a converter's limits later. Storage changes:
+[phase 4 notes](plans/phase-4-notes.md).
+
+## D51 — Schema service: plain NestJS, no crouton (2026-12-16)
+
+**Decision.** The schema service is a plain NestJS app in the annophis monorepo, like storage.
+Crouton isn't used in the platform services: it was added to them as a demo. It may be used in
+the overarching app for its CRUD screens.
+
+**Why.** Drafts, immutable versions and multi-valued field definitions don't fit crouton's
+relational CRUD, and crouton's admin UI isn't wanted for the services.
+
+---
+
 ## Open discussion points
 
 | # | Topic | Notes |
 |---|---|---|
-| O1 | Access control | **Waiting** for the discussion with colleagues; see D5 and [access-control-options.md](access-control-options.md). Storage keeps its pluggable auth hook meanwhile |
+| O1 | Access control | **Waiting** for the discussion with colleagues; see D5 and [access-control-options.md](archive/access-control-options.md). Storage keeps its pluggable auth hook meanwhile |
 | O2 | History and versioning | **Closed** by D35 and D36 |
 | O3 | Where layer configuration lives | **Closed for storage** (D28: storage only uses the generated annotation schema; D29: delete always blocks). Remaining question, where the editor and the W3C publisher get layer rules, belongs to the schema-service spec |
 | O4 | Field flag vocabulary for schemas | **Schema-service spec.** Not blocking storage |
@@ -876,7 +1059,8 @@ enums instead of CHECK constraints, no partial or `INCLUDE` indexes).
 | O10 | Schema model (D20) | **Schema-service spec.** Own model versus LinkML, field IRI policy, definition format. Not blocking storage |
 | O11 | Lookup values | **Schema-service spec.** `lookup-ref` stores `{id, label}`; label refresh policy open. Not blocking storage |
 | O12 | Text versioning | **Deferred** (D38). `document_uri` stays optional |
-| O13 | Bulk clean-up of ML suggestions | **Postponed** until model runs are implemented (D33). Options in [jobs-service.md](jobs-service.md) |
+| O13 | Bulk clean-up of ML suggestions | **Postponed** until model runs are implemented (D33). Options in [jobs-service.md](../ideas/jobs-service.md) |
 | O14 | Offset counting convention | **Closed** by D37 |
 | O15 | Platform status vocabulary | **Platform configuration.** Owner and initial codes. Storage only needs the code format (D30). Not blocking storage |
 | O16 | Per-link data in chains | Chains are stored as a hub: a chain annotation with ordered member refs, so any member finds the whole chain in one indexed query. Links between consecutive members can't carry their own features (e.g. anaphoric, cataphoric, apposition, bridging). Needed for linguistic research on reference and for NLP gold-standard data; not needed for prosopography, entity linking or networks, where the chain is a cluster with a chain-level body. Options if needed: each link as a relation annotation, grouped by the chain; or an optional `body` on `annotation_ref`. Status: **deferred** (D38) |
+| O17 | Where search configuration lives | **Postponed** (2026-12-16); the first schema-service implementation leaves search out. The current proposal puts search flags in the layer definition (`facetable`, `searchable`, `sortable`, `language`, `matching`), which causes three problems: (1) layer versions are immutable and annotations point at one (`schema_uri`), so making a field a facet would create a new layer version without any change to the data; (2) layer URIs are global and annotations carry `project_uri` separately, so several projects can use one layer and may want different facets; (3) with PostgreSQL (D12) the search service can index every value that could be a facet, by field `type`, so choosing facets becomes a query-time choice (e.g. `facets=role,identifier.label`) rather than an indexing choice. Direction: a search service reads layer definitions from the schema service and owns its own index config; how a UI uses the index (facets shown, order, sort) is a project or interface setting. Still to decide: whether data-level hints stay in the layer definition, e.g. the content `language` of a field (also useful for JSON-LD `@language` and the editor) or an index hint for `string` fields (`keyword`, `fulltext`, `none`). Revises D7, D9 and the search part of D20 once settled; feeds O6 |

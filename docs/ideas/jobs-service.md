@@ -2,8 +2,8 @@
 
 **Status:** Direction, not yet a spec. Out of scope for the storage service.
 **Last updated:** 2026-10-05
-**Related:** [decision-log.md](decision-log.md) (D32, D33, O13) ·
-[annotation-storage-design.md](annotation-storage-design.md)
+**Related:** [decision-log.md](../ms-annotation-storage/decision-log.md) (D32, D33, O13) ·
+[annotation-storage-design.md](../ms-annotation-storage/annotation-storage-design.md)
 
 ## 1. Why a jobs service
 

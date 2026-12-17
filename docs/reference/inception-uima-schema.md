@@ -2,8 +2,8 @@
 
 **Status:** Reference notes. Input for the schema service design.
 **Last updated:** 2026-09-29
-**Related:** [decision-log.md](decision-log.md) ·
-[annotation-storage-design.md](annotation-storage-design.md)
+**Related:** [decision-log.md](../ms-annotation-storage/decision-log.md) ·
+[annotation-storage-design.md](../ms-annotation-storage/annotation-storage-design.md)
 
 This note describes how INCEpTION defines annotation data. It covers:
 
@@ -234,7 +234,7 @@ does anything that indexes it.
   `minimum` / `maximum`; `multiValueMode: array` → `type: array`.
 - **Keep layer settings apart from body schemas.** Anchoring, overlap and
   cross-sentence rules are about the target and the layer, not the body. They belong in
-  layer configuration (open point 3 in [annotation-storage-design.md](annotation-storage-design.md)).
+  layer configuration (open point 3 in [annotation-storage-design.md](../ms-annotation-storage/annotation-storage-design.md)).
 - **Store `{ id, label }`, not only the id.** A lookup or KB value would be
   `{ "id": "<iri>", "label": "…" }`, with the id canonical and the label a snapshot.
   Search, facets and W3C export then work without a live lookup. The trade-off is that
