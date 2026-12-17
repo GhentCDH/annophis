@@ -27,10 +27,12 @@ compose.yml                `docker compose up` starts everything
 ## Docs
 
 - This repo is the only copy of the design docs. Edit them here, in the same PR as the code they describe.
-- Platform-wide docs sit directly in `docs/`. Each service or library gets `docs/<name>/`, named exactly like its folder in `apps/` or `libs/`: the design, `decision-log.md`, `plans/` (dated `YYYY-MM-DD-<topic>.md`) and `archive/` for what no longer applies. Ideas that aren't a service yet go in `docs/ideas/`, background material in `docs/reference/`.
-- Every doc starts with a status line (e.g. `**Status:** Proposal`, `Decided`, `Executed in #29`) and the date it was last updated. Change the status, don't move the file.
-- Implementation plans and specs go in the service's `plans/` folder, not in `docs/superpowers/`.
-- Add a new folder to the index in `docs/README.md`.
+- Platform-wide docs sit directly in `docs/`. Each service or library gets `docs/<name>/`, named exactly like its folder in `apps/` or `libs/`. Ideas that aren't a service yet go in `docs/ideas/`, background material in `docs/reference/`. Add a new folder to the index in `docs/README.md`.
+- In a service folder: one main design, `<topic>-design.md`; `decision-log.md`; `plans/YYYY-MM-DD-<topic>.md`; `archive/` for what no longer applies. Other docs get a short kebab-case name for what they cover.
+- No separate spec for a change to an existing service: update its design and decision log. A design for something new starts in `docs/ideas/`. Don't use `docs/superpowers/`.
+- Every doc starts with `**Status:** <value> · **Last updated:** YYYY-MM-DD`. Values: Idea, Proposal, Draft, Approved, Decided, Executed (#PR), Postponed, Superseded by <doc or D-number>, Archived. Change the status, don't move the file (except to `archive/`).
+- Decision log: entries `D<n>`, numbered on, never reused, status Decided, Postponed, Superseded or Open; a superseded entry stays and says what replaced it. Until a service has its own log, its decisions go in `ms-annotation-storage/decision-log.md`.
+- Issue texts are never committed: publish them with `gh issue create` and link the issue number from the docs.
 
 ## Module boundaries (enforced by lint)
 
